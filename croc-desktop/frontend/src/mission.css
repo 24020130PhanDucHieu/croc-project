@@ -3,75 +3,15 @@
  * bar, live chart, ring and transfer-topology components. Tokens only. */
 
 /* ---------- canvas ---------- */
-body {
-  background-color: var(--color-bg);
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-attachment: fixed;
-}
-
-.content {
-  padding: 0 var(--space-xl) var(--space-2xl);
-}
-
-.view {
-  max-width: 760px;
-}
-
-.view-wide {
-  max-width: 1040px;
-}
-
-.view-title {
-  font-size: var(--text-xl);
-  letter-spacing: -0.03em;
-}
-
 /* ---------- sidebar ---------- */
-.rail {
-  width: 15rem;
-  background: color-mix(in oklab, var(--color-paper) 82%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-right-color: var(--color-rule);
-}
-
-.rail-item {
-  position: relative;
-  padding: 0.55rem var(--space-sm);
-  letter-spacing: 0.06em;
-  transition:
-    background-color var(--dur-micro) var(--ease-out),
-    color var(--dur-micro) var(--ease-out);
-}
-
 .rail-item .nav-icon {
   display: inline-flex;
   opacity: 0.85;
 }
 
-.rail-item-active,
-.rail-item-active:hover {
-  color: var(--color-ink);
-  background: linear-gradient(90deg, var(--color-glow-soft), transparent 85%);
-}
-
-.rail-item-active .rail-indicator {
-  background: var(--color-accent);
-  box-shadow: 0 0 10px var(--color-glow);
-}
-
 .rail-item-active .nav-icon {
   color: var(--color-accent);
   opacity: 1;
-}
-
-.rail-foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
 }
 
 .rail-status {
@@ -200,101 +140,21 @@ button.pill:hover {
 }
 
 /* ---------- cards ---------- */
-.card {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--color-paper-2) 55%, transparent),
-      transparent 120px
-    ),
-    var(--color-paper);
-  border-color: var(--color-rule);
-  border-radius: 14px;
-  box-shadow: var(--shadow-whisper);
-}
-
-.panel {
-  border-radius: 12px;
-  background: color-mix(in oklab, var(--color-bg) 55%, var(--color-paper));
-}
-
-.stat {
-  background: var(--color-paper);
-  border-radius: 10px;
-}
-
-.stat-value {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
 .stat-accent .stat-value,
 .stat-glow .stat-value {
   color: var(--color-accent);
   text-shadow: 0 0 18px var(--color-glow);
 }
 
-.badge-live {
-  box-shadow: 0 0 12px var(--color-glow-soft);
-}
-
 /* ---------- buttons & inputs ---------- */
-.btn-primary {
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--color-accent) 60%, transparent),
-    0 6px 20px var(--color-glow-soft);
-}
-
-.btn-primary:hover:not(:disabled) {
-  box-shadow:
-    0 0 0 1px var(--color-accent),
-    0 8px 26px var(--color-glow);
-}
-
 .input,
 .text-input {
   background: color-mix(in oklab, var(--color-bg) 50%, var(--color-paper));
 }
 
-.segmented {
-  background: color-mix(in oklab, var(--color-bg) 50%, var(--color-paper));
-}
-
 /* ---------- code hero ---------- */
-.code-display {
-  border: var(--border-hairline) solid color-mix(in oklab, var(--color-accent) 35%, transparent);
-  box-shadow:
-    inset 0 0 60px var(--color-glow-soft),
-    0 12px 40px oklch(0% 0 0 / 0.3);
-}
-
-.code-phrase {
-  color: var(--color-accent);
-  text-shadow: 0 0 22px var(--color-glow);
-}
-
 /* ---------- progress ---------- */
-.progress-track {
-  height: 6px;
-  background: color-mix(in oklab, var(--color-bg) 60%, var(--color-paper));
-  border-color: var(--color-rule);
-}
-
-.progress-fill {
-  background: linear-gradient(90deg, var(--color-accent-2), var(--color-accent));
-  box-shadow: 0 0 12px var(--color-glow);
-}
-
 /* ---------- dropzone ---------- */
-.dropzone {
-  background: color-mix(in oklab, var(--color-bg) 40%, var(--color-paper));
-}
-
-.dropzone-active {
-  box-shadow: inset 0 0 40px var(--color-glow-soft);
-}
-
 /* ---------- dashboard ---------- */
 .dash {
   display: grid;
@@ -801,15 +661,6 @@ button.badge {
   }
 }
 
-.speedup-up {
-  background: linear-gradient(0deg, var(--color-accent-2), var(--color-accent));
-  box-shadow: 0 0 14px var(--color-glow-soft);
-}
-
-.run-fill-adaptive {
-  background: linear-gradient(90deg, var(--color-accent-2), var(--color-accent));
-}
-
 /* ---------- monitor ---------- */
 .mon-head {
   display: flex;
@@ -1285,13 +1136,6 @@ button.badge {
   margin-left: var(--space-2xs);
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-  align-items: center;
-}
-
 button.chip {
   height: auto;
   padding: var(--space-3xs) var(--space-sm);
@@ -1312,13 +1156,6 @@ button.chip.chip-on {
 .mon-table .codec-swatch {
   display: inline-block;
   vertical-align: middle;
-}
-
-.segment-active,
-.segment-active:hover {
-  background: var(--color-glow-soft);
-  color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 45%, transparent);
 }
 
 .exp-grid .kv {
