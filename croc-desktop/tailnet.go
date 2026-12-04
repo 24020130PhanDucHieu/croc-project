@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -398,14 +399,25 @@ func (m *tailnetManager) forwardRelay(ports []string) (func(), error) {
 // tsnetNode is the real tailnetNode.
 type tsnetNode struct{ s *tsnet.Server }
 
-func newTsnetNode(dir, hostname, authKey string) tailnetNode {
+// tsnetLogger forwards tsnet's own diagnostics to the app log at debug level,
+// with the auth key (and anything shaped like one) removed.
+func tsnetLogger(logf func(level, format string, args ...interface{}), authKey string) func(string, ...any) {
+	return func(format string, args ...any) {
+		line := strings.TrimSpace(redact(fmt.Sprintf(format, args...), authKey))
+		if line != "" {
+			logf("debug", "%s", line)
+		}
+	}
+}
+
+func newTsnetNode(dir, hostname, authKey string, logf func(level, format string, args ...interface{})) tailnetNode {
+	lf := tsnetLogger(logf, authKey)
 	return &tsnetNode{s: &tsnet.Server{
 		Dir:      dir,
 		Hostname: hostname,
 		AuthKey:  authKey,
-		// tsnet's own chatter can echo identifiers; the app logs what matters
-		Logf:     func(string, ...any) {},
-		UserLogf: func(string, ...any) {},
+		Logf:     lf,
+		UserLogf: lf,
 	}}
 }
 

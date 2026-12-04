@@ -52,7 +52,11 @@ func NewApp() *App {
 		rm: rm,
 		hm: hm,
 		lm: lm,
-		tn: newTailnetManager(tailnetDir(), newTsnetNode, func(level, format string, args ...interface{}) {
+		tn: newTailnetManager(tailnetDir(), func(dir, hostname, authKey string) tailnetNode {
+			return newTsnetNode(dir, hostname, authKey, func(level, format string, args ...interface{}) {
+				lm.log(level, "tailnet", format, args...)
+			})
+		}, func(level, format string, args ...interface{}) {
 			lm.log(level, "tailnet", format, args...)
 		}),
 		settings: loadSettings(),

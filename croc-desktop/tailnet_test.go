@@ -362,3 +362,17 @@ func TestConnectWithoutKeyOrSavedIdentityFailsFast(t *testing.T) {
 		t.Fatalf("state %+v", st)
 	}
 }
+
+func TestTsnetLoggerRedactsKeyAndForwards(t *testing.T) {
+	cl := &captureLog{}
+	lf := tsnetLogger(cl.logf, testAuthKey)
+	lf("register with key %s done", testAuthKey)
+	lf("also tskey-auth-OTHERKEY999-abc seen")
+	all := cl.all()
+	if strings.Contains(all, "SECRETSECRET") || strings.Contains(all, "OTHERKEY999") {
+		t.Fatalf("key leaked into diagnostics: %q", all)
+	}
+	if !strings.Contains(all, "register with key") || !strings.HasPrefix(all, "debug ") {
+		t.Fatalf("diagnostics must be forwarded at debug level: %q", all)
+	}
+}
