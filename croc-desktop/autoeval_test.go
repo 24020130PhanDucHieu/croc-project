@@ -45,7 +45,7 @@ func TestAutoEval(t *testing.T) {
 	}
 	var files []string
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasPrefix(e.Name(), "test-") || !strings.Contains(e.Name(), filter) {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), "test-") || !strings.Contains(e.Name(), filter) || skipped(e.Name()) {
 			continue
 		}
 		files = append(files, filepath.Join(dir, e.Name()))
@@ -104,10 +104,23 @@ func TestAutoEval(t *testing.T) {
 					t.Logf("%-32s %6gMbps %-9s rep%d %7.2fs wire=%d ok=%v", filepath.Base(f), rate, p.ID, rep, r.Seconds, r.WireBytes, err == nil && r.HashOK)
 				}
 			}
-			os.Remove(path)
+			if path != f { // a file under the size cap is sent as is: never delete the original
+				os.Remove(path)
+			}
 			writeEvalFiles(t, out, runs, choices) // after every cell: a stopped run keeps its data
 		}
 	}
+}
+
+// skipped reports whether AUTOEVAL_SKIP (comma list of name substrings) names
+// the file: a stopped run is resumed by skipping what it already measured.
+func skipped(name string) bool {
+	for _, s := range strings.Split(os.Getenv("AUTOEVAL_SKIP"), ",") {
+		if s = strings.TrimSpace(s); s != "" && strings.Contains(name, s) {
+			return true
+		}
+	}
+	return false
 }
 
 func envOr(k, def string) string {
