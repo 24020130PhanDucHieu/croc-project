@@ -1309,6 +1309,23 @@ button.chip.chip-on {
   overflow: auto;
 }
 
+/* narrow window: drop the columns that other columns already imply
+ * (source, duration, wire bytes) instead of scrolling sideways */
+.runs-table {
+  container-type: inline-size;
+}
+
+@container (max-width: 860px) {
+  .runs-table :is(th, td):is(:nth-child(3), :nth-child(6), :nth-child(8)) {
+    display: none;
+  }
+
+  .runs-table .data-table th,
+  .runs-table .data-table td {
+    padding-inline: var(--space-2xs);
+  }
+}
+
 .runs-table th.sortable {
   cursor: pointer;
   user-select: none;
@@ -1320,14 +1337,14 @@ button.chip.chip-on {
 }
 
 .runs-file {
-  max-width: 14rem;
+  max-width: 7rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .runs-note {
-  width: 9rem;
+  width: 5rem;
   background: transparent;
   border: none;
   border-bottom: var(--border-hairline) dashed var(--color-rule-2);

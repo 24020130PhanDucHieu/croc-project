@@ -228,23 +228,25 @@ export default function MonitorView({
           <p className="hint">{t("mon.empty")}</p>
         )}
       </div>
-      <div className="dash">
-        <Section id="timeline" n={4} title={t("mon.p1")} sub={t("mon.p1sub")}>
-          <ProtocolTimeline m={m} />
-        </Section>
-        <Section id="conns" n={5} title={t("mon.p2")} sub={t("mon.p2sub")} span={6}>
-          <ConnectionsPanel m={m} />
-        </Section>
-        <Section id="security" n={6} title={t("mon.p6")} sub={t("mon.p6sub")} span={6}>
-          <SecurityPanel m={m} />
-        </Section>
-        <Section id="live" n={7} title={t("mon.liveTitle")} sub={t("mon.liveSub")}>
-          <LiveSummary m={m} go={go} />
-        </Section>
-        <Section id="export" n={8} title={t("mon.p7")} sub={t("mon.p7sub")}>
-          <ExportPanel hasData={has} />
-        </Section>
-      </div>
+      {has && (
+        <div className="dash">
+          <Section id="timeline" n={4} title={t("mon.p1")} sub={t("mon.p1sub")}>
+            <ProtocolTimeline m={m} />
+          </Section>
+          <Section id="conns" n={5} title={t("mon.p2")} sub={t("mon.p2sub")} span={6}>
+            <ConnectionsPanel m={m} />
+          </Section>
+          <Section id="security" n={6} title={t("mon.p6")} sub={t("mon.p6sub")} span={6}>
+            <SecurityPanel m={m} />
+          </Section>
+          <Section id="live" n={7} title={t("mon.liveTitle")} sub={t("mon.liveSub")}>
+            <LiveSummary m={m} go={go} />
+          </Section>
+          <Section id="export" n={8} title={t("mon.p7")} sub={t("mon.p7sub")}>
+            <ExportPanel hasData={has} />
+          </Section>
+        </div>
+      )}
     </div>
   );
 }
