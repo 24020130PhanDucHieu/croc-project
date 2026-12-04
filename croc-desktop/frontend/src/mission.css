@@ -683,7 +683,7 @@ button.badge {
   margin-right: var(--space-2xs);
   border-radius: var(--radius-pill);
   background: var(--color-glow-soft);
-  color: var(--color-accent);
+  color: var(--color-accent-2);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
@@ -1046,7 +1046,7 @@ button.badge {
   padding: var(--space-xs) var(--space-sm);
   border-radius: 8px;
   background: var(--color-graphite);
-  color: var(--color-accent);
+  color: var(--color-on-graphite-accent);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   white-space: pre-wrap;
@@ -1137,7 +1137,7 @@ button.badge {
 }
 
 .exp-flow-arrow {
-  color: var(--color-accent);
+  color: var(--color-accent-2);
   margin-left: var(--space-2xs);
 }
 

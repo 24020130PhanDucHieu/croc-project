@@ -35,6 +35,17 @@ Giao diện tối, cửa sổ hẹp 900 px, và các trạng thái đang truyề
 
 Đã sửa: gộp 28 rule CSS trùng; thanh hành động cố định cho Gửi, Nhận, Cài đặt; Gửi (khối kỹ thuật và So sánh thu gọn); Nhận (hàng mã, câu QR); Cài đặt (4 nhóm + Nâng cao thu gọn); Relay (hai thẻ có tiêu đề, nút ở góc thẻ); một định dạng ngày cho Lịch sử và Giám sát; nút "Xóa tất cả" tách khỏi các nút xuất; nhãn bộ lọc Nhật ký bằng tiếng Việt.
 
-Chưa sửa: Giám sát (8 mục dài, thẻ trống, bảng bị cắt cột), Cách hoạt động (8 thẻ lặp huy hiệu và liên kết), Benchmark (nút căn giữa, biểu đồ có thanh cuộn ngang), Nhật ký (trạng thái trống), tiêu đề lặp ở Tổng quan, chip ba kiểu.
+Đợt sau:
 
-Đính chính: dấu "`" sau chữ "Biểu đồ" trong ảnh có vẻ là do font hiển thị dấu tiếng Việt, không có ký tự thừa trong chuỗi i18n.
+- **Giám sát:** ẩn các mục 4–8 khi chưa có dữ liệu; bảng "Các lần chạy" vừa khung (ẩn cột nguồn/thời lượng/byte truyền dưới 860 px), không còn thanh cuộn ngang.
+- **Cách hoạt động:** huy hiệu "đang dùng" và liên kết "Xem trong Giám sát" chỉ hiện khi mục đó đang chạy; chữ trong sơ đồ frame đi qua i18n (trước đó viết cứng tiếng Việt, tràn khỏi ô); giá trị dài không còn ép nhãn.
+- **Benchmark:** nút "Chạy thử" căn trái; biểu đồ bài báo xếp một cột nên hết thanh cuộn ngang; bỏ hai huy hiệu "ĐÃ ĐO" (đã có dòng "Nguồn").
+- **Nhật ký:** trạng thái trống có khung và gợi ý; nút xóa đã dịch ("Xóa nhật ký", trước đó là "Clear logs" viết cứng) và có kiểu nguy hiểm.
+- **Tổng quan:** bỏ nhãn "Đường truyền" lặp; bốn chỉ số xếp 2+2.
+- **Font:** các file font đi kèm (Space Grotesk, Inter, JetBrains Mono) chỉ có chữ Latin, không có chữ Việt nào (0/98 ký tự có dấu), nên mọi chữ có dấu thanh bị trình duyệt lấy từ font hệ thống; đã thêm bản subset tiếng Việt (OFL, từ `@fontsource-variable`). Đây là nguyên nhân thật của "dấu lạ" từng ghi ở mục Đính chính.
+- **Cửa sổ 900 px:** các nút ở Giám sát tràn 14 px; `.btn-row` nay tự xuống dòng.
+- **Tương phản (WCAG AA 4.5:1 cho chữ thường):** đo toàn bộ chữ trong 10 màn hình, giao diện sáng và tối, ở 900 px. Ba chỗ chưa đạt ở giao diện sáng (số mục 4,23; công thức 3,92; mũi tên 4,36) đã sửa; sau đó không còn chỗ nào dưới ngưỡng (thấp nhất 4,56 sáng, 5,64 tối). Chưa đo tương phản thành phần không phải chữ (viền, biểu tượng).
+
+Chưa làm: gom chip ba kiểu và `btn-secondary` về một hệ; trạng thái đang truyền/lỗi (dữ liệu preview không có); Giám sát với dữ liệu truyền thật.
+
+Đính chính: dấu lạ sau chữ "Biểu đồ" trong ảnh trước đó KHÔNG phải do font hiển thị dấu "bình thường": font đi kèm không chứa chữ Việt nên trình duyệt trộn hai font. Đã sửa ở mục Font phía trên.

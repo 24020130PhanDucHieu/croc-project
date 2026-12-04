@@ -78,6 +78,8 @@
   --color-graphite: oklch(11% 0.018 255);
   --color-graphite-2: oklch(20% 0.022 255);
   --color-graphite-3: oklch(84% 0.02 228);
+  /* accent text for the always-dark code panels, readable in both themes */
+  --color-on-graphite-accent: oklch(82% 0.14 198);
   --color-ok: oklch(80% 0.17 155);
   --color-warn: oklch(84% 0.15 85);
   --color-error: oklch(70% 0.19 25);
