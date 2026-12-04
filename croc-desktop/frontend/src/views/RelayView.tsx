@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { App as Backend, RelayState, onEvent } from "../api";
 import { useT } from "../i18n";
-import ActionBar from "../components/ActionBar";
 import TailnetPanel from "../components/relay/TailnetPanel";
 
 function errMsg(e: unknown): string {
@@ -57,12 +56,19 @@ export default function RelayView() {
   return (
     <div className="view">
       <h2 className="view-title">{t("relay.title")}</h2>
-      <div className="card">
-        <div className="relay-status">
-          <span className={`dot ${state.running ? "dot-on" : "dot-off"}`} />
-          <span className="status">{state.running ? t("relay.running") : t("relay.stopped")}</span>
-          {state.running && <span className="relay-ports">{state.ports?.join(", ")}</span>}
-        </div>
+      <section className="card" aria-labelledby="relay-local">
+        <header className="panel-head">
+          <h3 id="relay-local" className="panel-title">
+            {t("relay.localTitle")}
+          </h3>
+          <div className="relay-status">
+            <span className={`dot ${state.running ? "dot-on" : "dot-off"}`} />
+            <span className="status">
+              {state.running ? t("relay.running") : t("relay.stopped")}
+            </span>
+            {state.running && <span className="relay-ports">{state.ports?.join(", ")}</span>}
+          </div>
+        </header>
         {state.running && <p className="hint">{t("relay.hint")}</p>}
         {state.running && (
           <ul className="relay-addrs">
@@ -74,41 +80,39 @@ export default function RelayView() {
           </ul>
         )}
         {state.running && <p className="hint">{t("relay.otherMachine")}</p>}
-      </div>
 
-      <label className="field">
-        <span className="field-label">{t("relay.portsLabel")}</span>
-        <input
-          className="input"
-          value={ports}
-          disabled={state.running}
-          onChange={(e) => setPorts(e.target.value)}
-        />
-      </label>
+        <label className="field">
+          <span className="field-label">{t("relay.portsLabel")}</span>
+          <input
+            className="input"
+            value={ports}
+            disabled={state.running}
+            onChange={(e) => setPorts(e.target.value)}
+          />
+        </label>
 
-      <label className="field">
-        <span className="field-label">{t("relay.passwordLabel")}</span>
-        <input
-          className="input"
-          type="password"
-          value={password}
-          disabled={state.running}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>
+        <label className="field">
+          <span className="field-label">{t("relay.passwordLabel")}</span>
+          <input
+            className="input"
+            type="password"
+            value={password}
+            disabled={state.running}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
 
-      {error && <p className="error-text">{error}</p>}
+        {error && <p className="error-text">{error}</p>}
 
-      <ActionBar
-        primary={
+        <div className="card-actions">
           <button
-            className={`btn btn-lg ${state.running ? "btn-danger" : "btn-primary"}`}
+            className={`btn ${state.running ? "btn-danger" : "btn-primary"}`}
             onClick={toggle}
           >
             {state.running ? t("relay.stop") : t("relay.start")}
           </button>
-        }
-      />
+        </div>
+      </section>
 
       <TailnetPanel />
     </div>

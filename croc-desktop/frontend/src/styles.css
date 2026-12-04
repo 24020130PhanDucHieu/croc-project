@@ -413,6 +413,13 @@ pre,
   gap: var(--space-sm);
 }
 
+/* the action of a card, at its bottom right */
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
 /* ghost on the graphite code card */
 .btn-ghost-dark {
   background: transparent;
@@ -594,6 +601,9 @@ pre,
 /* ---------- settings about / sections ---------- */
 
 .settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
   margin-bottom: var(--space-md);
 }
 
@@ -607,7 +617,8 @@ pre,
 }
 
 .settings-section-hint {
-  margin: 0 0 var(--space-sm);
+  margin: 0;
+  text-align: left;
   font-size: var(--text-sm);
 }
 

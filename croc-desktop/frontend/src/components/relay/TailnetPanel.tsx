@@ -99,9 +99,11 @@ export default function TailnetPanel() {
             </div>
           )}
           <p className="hint">{t("tailnet.relayHint")}</p>
-          <button className="btn btn-danger" onClick={disconnect}>
-            {t("tailnet.disconnect")}
-          </button>
+          <div className="card-actions">
+            <button className="btn btn-danger" onClick={disconnect}>
+              {t("tailnet.disconnect")}
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -127,13 +129,17 @@ export default function TailnetPanel() {
           </label>
           <p className="hint">{t("tailnet.keyNote")}</p>
           {shownError && <p className="error-text">{shownError}</p>}
-          <button
-            className="btn btn-primary"
-            disabled={!canConnect(state.state, authKey, busy)}
-            onClick={connect}
-          >
-            {busy || state.state === "connecting" ? t("tailnet.connecting") : t("tailnet.connect")}
-          </button>
+          <div className="card-actions">
+            <button
+              className="btn btn-primary"
+              disabled={!canConnect(state.state, authKey, busy)}
+              onClick={connect}
+            >
+              {busy || state.state === "connecting"
+                ? t("tailnet.connecting")
+                : t("tailnet.connect")}
+            </button>
+          </div>
         </>
       )}
     </section>
