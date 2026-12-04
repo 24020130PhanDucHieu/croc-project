@@ -81,23 +81,26 @@ export default function TechniquePicker({
           {analyzing ? t("tech.auto.analyzing") : advice ? advice.reason : t("tech.auto.waiting")}
         </p>
       )}
-      <ul className="technique-list">
-        {TECHNIQUE_KEYS.map((k) => (
-          <li key={k} className={dependent(k) ? "technique-off" : ""}>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={value[k]}
-                disabled={dependent(k)}
-                onChange={(e) => set(k, e.target.checked)}
-              />
-              <span className="technique-name">{t(`tech.${k}`)}</span>
-            </label>
-            <span className="technique-desc">{t(`tech.${k}.desc`)}</span>
-          </li>
-        ))}
-      </ul>
-      {!value.adaptive && <p className="hint">{t("tech.legacyNote")}</p>}
+      <details className="disclosure-inline" key={auto ? "auto" : "manual"} open={!auto}>
+        <summary>{t("tech.customize")}</summary>
+        <ul className="technique-list">
+          {TECHNIQUE_KEYS.map((k) => (
+            <li key={k} className={dependent(k) ? "technique-off" : ""}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={value[k]}
+                  disabled={dependent(k)}
+                  onChange={(e) => set(k, e.target.checked)}
+                />
+                <span className="technique-name">{t(`tech.${k}`)}</span>
+              </label>
+              <span className="technique-desc">{t(`tech.${k}.desc`)}</span>
+            </li>
+          ))}
+        </ul>
+        {!value.adaptive && <p className="hint">{t("tech.legacyNote")}</p>}
+      </details>
     </section>
   );
 }

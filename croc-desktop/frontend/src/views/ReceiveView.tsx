@@ -224,27 +224,29 @@ export default function ReceiveView({
   return (
     <div className="view" ref={viewRef}>
       <h2 className="view-title">{t("receive.title")}</h2>
-      <label className="field">
-        <span className="field-label">{t("receive.codeLabel")}</span>
-        <input
-          className="input code-input"
-          placeholder={t("receive.codePlaceholder")}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && code.trim() && start()}
-          autoFocus
-        />
-      </label>
-
-      <div className="saved-row">
-        <button
-          className="btn btn-ghost btn-sm"
-          disabled={code.trim().length < 6 || savedCodes.some((x) => x.code === code.trim())}
-          onClick={saveCode}
-          title={t("receive.saveCodeTitle")}
-        >
-          {t("receive.saveCode")}
-        </button>
+      <div className="field">
+        <label className="field-label" htmlFor="receive-code">
+          {t("receive.codeLabel")}
+        </label>
+        <div className="input-row">
+          <input
+            id="receive-code"
+            className="input code-input"
+            placeholder={t("receive.codePlaceholder")}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && code.trim() && start()}
+            autoFocus
+          />
+          <button
+            className="btn btn-ghost"
+            disabled={code.trim().length < 6 || savedCodes.some((x) => x.code === code.trim())}
+            onClick={saveCode}
+            title={t("receive.saveCodeTitle")}
+          >
+            {t("receive.saveCode")}
+          </button>
+        </div>
         {savedCodes.length > 0 && (
           <div className="chips">
             {savedCodes.map((sc) => (

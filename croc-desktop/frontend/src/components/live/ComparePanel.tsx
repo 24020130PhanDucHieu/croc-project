@@ -81,11 +81,11 @@ export default function ComparePanel({ paths }: { paths: string[] }) {
   const order = presets.map((p) => p.id).filter((id) => picked.includes(id));
 
   return (
-    <section className="card" aria-label={t("cmp.title")}>
-      <header className="panel-head">
+    <details className="card disclosure" open={running || results.length > 0}>
+      <summary className="disclosure-summary">
         <h3 className="panel-title">{t("cmp.title")}</h3>
         {running && <span className="badge badge-live">{t("compress.live")}</span>}
-      </header>
+      </summary>
       <p className="hint">{t("cmp.lead")}</p>
       <div className="chips">
         {presets.map((p) => (
@@ -143,7 +143,7 @@ export default function ComparePanel({ paths }: { paths: string[] }) {
           </button>
         ) : (
           <button
-            className="btn btn-primary"
+            className="btn btn-ghost"
             disabled={picked.length < 2 || presets.length === 0}
             onClick={run}
           >
@@ -222,6 +222,6 @@ export default function ComparePanel({ paths }: { paths: string[] }) {
           </p>
         </div>
       )}
-    </section>
+    </details>
   );
 }

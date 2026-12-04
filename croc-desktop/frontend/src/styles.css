@@ -337,6 +337,55 @@ pre,
   justify-content: center;
 }
 
+/* collapsible blocks: a whole card (advanced tools) or a section inside one */
+.disclosure-summary,
+.disclosure-inline > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 2rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.disclosure-summary::-webkit-details-marker,
+.disclosure-inline > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure-summary::after,
+.disclosure-inline > summary::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 2px solid var(--color-muted);
+  border-bottom: 2px solid var(--color-muted);
+  transform: rotate(45deg);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.disclosure[open] > .disclosure-summary::after,
+.disclosure-inline[open] > summary::after {
+  transform: rotate(-135deg);
+}
+
+.disclosure-summary:focus-visible,
+.disclosure-inline > summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.disclosure-inline > summary {
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.disclosure[open] > .disclosure-summary {
+  margin-bottom: var(--space-sm);
+}
+
 /* main action of a view: pinned to the bottom of the scrolling area */
 .action-bar {
   position: sticky;
@@ -1276,9 +1325,9 @@ input[type="checkbox"] {
 
 .qr-row {
   display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
 }
 
 .qr-row .hint,
