@@ -23,13 +23,13 @@ function FrameDiagram() {
       <g className="exp-box">
         <rect x="80" y="18" width="110" height="40" rx="6" />
         <text x="135" y="43" textAnchor="middle">
-          vị trí 8 B
+          {t("exp.frame.pos")}
         </text>
       </g>
       <g className="exp-box">
         <rect x="196" y="18" width="300" height="40" rx="6" />
         <text x="346" y="43" textAnchor="middle">
-          dữ liệu file ≤ 32 KiB (đã mã hóa bằng codec)
+          {t("exp.frame.data")}
         </text>
       </g>
       <path className="exp-arrow" d="M502 38 H548" markerEnd="url(#exp-arrowhead)" />
@@ -125,11 +125,7 @@ export default function ExplainerView({
             <h3 className="panel-title">
               <span className="mon-num">{i + 1}</span> {t(`exp.${s.id}.title`)}
             </h3>
-            {s.active ? (
-              <span className="badge badge-live">{t("exp.activeNow")}</span>
-            ) : (
-              <span className="badge badge-muted">{t("exp.idle")}</span>
-            )}
+            {s.active && <span className="badge badge-live">{t("exp.activeNow")}</span>}
           </header>
           <p>{t(`exp.${s.id}.what`)}</p>
           <p className="hint">{t(`exp.${s.id}.why`)}</p>
@@ -186,9 +182,11 @@ export default function ExplainerView({
                 {t("exp.refs")}: {s.refs.join(" · ")}
               </span>
             )}
-            <button type="button" className="link-btn" onClick={() => openMonitor(s.panel)}>
-              {t("exp.seeInMonitor")} →
-            </button>
+            {s.active && (
+              <button type="button" className="link-btn" onClick={() => openMonitor(s.panel)}>
+                {t("exp.seeInMonitor")} →
+              </button>
+            )}
           </div>
         </section>
       ))}

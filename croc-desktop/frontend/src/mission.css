@@ -1162,6 +1162,18 @@ button.chip.chip-on {
   grid-template-columns: 1fr;
 }
 
+/* the label keeps its natural width (up to half the row); the value wraps in the rest */
+.exp-grid .kv dt {
+  flex: 0 0 auto;
+  max-width: 50%;
+}
+
+.exp-grid .kv dd {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- live lab (Send / Receive) ---------- */
 .technique-list {
   list-style: none;
