@@ -61,7 +61,14 @@ type WailsApp = {
   ExportLogs(): Promise<string>;
   GetControllerConfig(): Promise<ControllerFacts>;
   GetProtocolFacts(): Promise<ProtocolFacts>;
+  TailnetConnect(authKey: string, hostname: string): Promise<void>;
+  TailnetDisconnect(): Promise<void>;
+  GetTailnetState(): Promise<TailnetState>;
 };
+
+// Preview tailnet: a small in-memory fake so the panel can be reviewed in a
+// plain browser.
+let previewTailnet: TailnetState = { state: "off", ip: "", hostname: "", error: "" };
 
 // Preview stubs keep the UI renderable for design review when no backend is
 // present (plain browser). Live bindings are preferred when the Wails bridge
@@ -98,6 +105,20 @@ const previewStub: Partial<WailsApp> = {
     }),
   GetDefaultDownloadDir: () => Promise.resolve(""),
   GetRelayState: () => Promise.resolve({ running: false }),
+  GetTailnetState: () => Promise.resolve({ ...previewTailnet }),
+  TailnetConnect: (_key: string, hostname: string) => {
+    previewTailnet = {
+      state: "online",
+      ip: "100.101.102.103",
+      hostname: hostname || "croc-desktop",
+      error: "",
+    };
+    return Promise.resolve();
+  },
+  TailnetDisconnect: () => {
+    previewTailnet = { state: "off", ip: "", hostname: "", error: "" };
+    return Promise.resolve();
+  },
   // the same file the Go backend embeds, so the preview shows real numbers
   GetRecordedBenchmarks: () =>
     import("../../benchdata/summary.json").then((m) => m.default as RecordedBenchmarks),
@@ -565,6 +586,13 @@ export interface RelayState {
   running: boolean;
   ports?: string[];
   error?: string;
+}
+
+export interface TailnetState {
+  state: "off" | "connecting" | "online" | "error";
+  ip: string;
+  hostname: string;
+  error: string;
 }
 
 export type TransferStateName = "connecting" | "waiting" | "transferring" | "cancelled";
