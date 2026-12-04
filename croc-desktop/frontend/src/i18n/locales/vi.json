@@ -1,4 +1,7 @@
 {
+  "action.needCode": "Nhập mã nhận (ít nhất 6 ký tự) để bắt đầu.",
+  "action.needFiles": "Chọn ít nhất một file hoặc thư mục để gửi.",
+  "action.needText": "Nhập văn bản cần gửi.",
   "app.benchmark": "Benchmark",
   "app.explain": "Cách hoạt động",
   "app.history": "Lịch sử",

@@ -1,4 +1,7 @@
 {
+  "action.needCode": "Enter the receive code (at least 6 characters) to start.",
+  "action.needFiles": "Choose at least one file or folder to send.",
+  "action.needText": "Enter the text to send.",
   "app.benchmark": "Benchmark",
   "app.explain": "How it works",
   "app.history": "History",

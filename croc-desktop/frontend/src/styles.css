@@ -337,6 +337,33 @@ pre,
   justify-content: center;
 }
 
+/* main action of a view: pinned to the bottom of the scrolling area */
+.action-bar {
+  position: sticky;
+  bottom: calc(-1 * var(--space-2xl)); /* .content pads its bottom by this much */
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) 0;
+  background: linear-gradient(to bottom, transparent, var(--color-bg) 35%);
+}
+
+.action-hint {
+  margin: 0;
+  flex: 1;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.action-buttons {
+  display: flex;
+  gap: var(--space-sm);
+}
+
 /* ghost on the graphite code card */
 .btn-ghost-dark {
   background: transparent;

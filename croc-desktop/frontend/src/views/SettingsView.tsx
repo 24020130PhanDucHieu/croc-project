@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { App as Backend, AppInfo, AppStrict, Settings } from "../api";
+import ActionBar from "../components/ActionBar";
 import { applyTheme, normalizeTheme } from "../theme";
 import { availableLanguages, setLanguage, useT } from "../i18n";
 
@@ -295,9 +296,13 @@ export default function SettingsView() {
 
       {error && <p className="error-text">{error}</p>}
 
-      <button className="btn btn-primary btn-lg" onClick={save}>
-        {saved ? t("settings.saved") : t("settings.save")}
-      </button>
+      <ActionBar
+        primary={
+          <button className="btn btn-primary btn-lg" onClick={save}>
+            {saved ? t("settings.saved") : t("settings.save")}
+          </button>
+        }
+      />
     </div>
   );
 }

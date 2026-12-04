@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { App as Backend, copyToClipboard, Settings } from "../api";
 import { TransferModel } from "../useTransfer";
 import { useT } from "../i18n";
+import ActionBar from "../components/ActionBar";
 import { FileRow } from "../components/FileRow";
 import CameraScan from "../components/CameraScan";
 import { StatusCard } from "./SendView";
@@ -306,13 +307,18 @@ export default function ReceiveView({
 
       {startError && <p className="error-text">{startError}</p>}
 
-      <button
-        className="btn btn-primary btn-lg"
-        disabled={starting || code.trim().length < 6}
-        onClick={start}
-      >
-        {starting ? t("receive.connecting") : t("receive.receive")}
-      </button>
+      <ActionBar
+        hint={!starting && code.trim().length < 6 ? t("action.needCode") : undefined}
+        primary={
+          <button
+            className="btn btn-primary btn-lg"
+            disabled={starting || code.trim().length < 6}
+            onClick={start}
+          >
+            {starting ? t("receive.connecting") : t("receive.receive")}
+          </button>
+        }
+      />
     </div>
   );
 }

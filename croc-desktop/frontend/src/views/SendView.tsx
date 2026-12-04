@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { App as Backend, formatBytes, onEvent } from "../api";
 import { TransferModel } from "../useTransfer";
 import { useT } from "../i18n";
+import ActionBar from "../components/ActionBar";
 import DropZone from "../components/DropZone";
 import CodeDisplay from "../components/CodeDisplay";
 import RingProgress from "../components/RingProgress";
@@ -72,6 +73,7 @@ export default function SendView({
   const t = useT();
 
   const active = transfer.direction === "send" && transfer.phase !== "idle";
+  const nothingToSend = mode === "files" ? paths.length === 0 : text.trim() === "";
 
   // native file drops arrive as paths from the backend
   useEffect(() => {
@@ -247,17 +249,26 @@ export default function SendView({
 
       {startError && <p className="error-text">{startError}</p>}
 
-      <button
-        className="btn btn-primary btn-lg"
-        disabled={starting || (mode === "files" ? paths.length === 0 : text.trim() === "")}
-        onClick={start}
-      >
-        {starting
-          ? t("send.starting")
-          : mode === "files"
-            ? t("send.sendFiles")
-            : t("send.sendText")}
-      </button>
+      <ActionBar
+        hint={
+          starting || !nothingToSend
+            ? undefined
+            : t(mode === "files" ? "action.needFiles" : "action.needText")
+        }
+        primary={
+          <button
+            className="btn btn-primary btn-lg"
+            disabled={starting || nothingToSend}
+            onClick={start}
+          >
+            {starting
+              ? t("send.starting")
+              : mode === "files"
+                ? t("send.sendFiles")
+                : t("send.sendText")}
+          </button>
+        }
+      />
     </div>
   );
 }

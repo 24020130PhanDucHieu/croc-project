@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { App as Backend, RelayState, onEvent } from "../api";
 import { useT } from "../i18n";
+import ActionBar from "../components/ActionBar";
 import TailnetPanel from "../components/relay/TailnetPanel";
 
 function errMsg(e: unknown): string {
@@ -98,12 +99,16 @@ export default function RelayView() {
 
       {error && <p className="error-text">{error}</p>}
 
-      <button
-        className={`btn btn-lg ${state.running ? "btn-danger" : "btn-primary"}`}
-        onClick={toggle}
-      >
-        {state.running ? t("relay.stop") : t("relay.start")}
-      </button>
+      <ActionBar
+        primary={
+          <button
+            className={`btn btn-lg ${state.running ? "btn-danger" : "btn-primary"}`}
+            onClick={toggle}
+          >
+            {state.running ? t("relay.stop") : t("relay.start")}
+          </button>
+        }
+      />
 
       <TailnetPanel />
     </div>
