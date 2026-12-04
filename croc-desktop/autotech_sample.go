@@ -1,0 +1,271 @@
+package main
+
+import (
+	"errors"
+	"io/fs"
+	"math"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/klauspost/compress/s2"
+	"github.com/klauspost/compress/zstd"
+	"github.com/schollz/croc/v11/src/compress"
+)
+
+// Limits of the pre-send analysis: it must stay cheap and never block a send.
+const (
+	sampleChunk      = 32 << 10 // croc's chunk size, so the codecs are timed the way they run
+	sampleBudget     = 1 << 20  // bytes read in total
+	sampleMaxFiles   = 200      // files looked at when walking a folder
+	sampleMaxChosen  = sampleBudget / sampleChunk
+	measureMinTime   = 15 * time.Millisecond // keep timing above the clock's resolution
+	measureMaxPasses = 256
+)
+
+// dataSample describes what a small, spread-out sample of the files looks
+// like to the codecs croc-desktop can use.
+type dataSample struct {
+	Bytes      int64   `json:"bytes"`      // raw bytes actually sampled
+	TotalBytes int64   `json:"totalBytes"` // size of the files that were seen
+	Files      int     `json:"files"`
+	Entropy    float64 `json:"entropy"`   // bits/byte, weighted by file size
+	S2Ratio    float64 `json:"s2Ratio"`   // compressed/raw, capped at 1 (stored fallback)
+	S2MBps     float64 `json:"s2MBps"`    // measured on this CPU, MB = 1e6 bytes
+	ZstdRatio  float64 `json:"zstdRatio"` // the stronger zstd level
+	ZstdMBps   float64 `json:"zstdMBps"`
+	Truncated  bool    `json:"truncated"` // limits or the deadline cut the sample short
+}
+
+type sampleFile struct {
+	path string
+	size int64
+}
+
+type sampleChunkData struct {
+	data   []byte
+	weight float64 // file size / bytes sampled from that file
+}
+
+// sampleData reads a few chunks spread over the files (head, middle and tail,
+// not just the start), then measures entropy, ratio and speed of S2 and zstd.
+func sampleData(paths []string, deadline time.Duration) (dataSample, error) {
+	start := time.Now()
+	expired := func() bool { return time.Since(start) >= deadline }
+	var out dataSample
+
+	var files []sampleFile
+	add := func(p string, st fs.FileInfo) bool {
+		if !st.Mode().IsRegular() || st.Size() == 0 {
+			return true
+		}
+		if len(files) >= sampleMaxFiles {
+			out.Truncated = true
+			return false
+		}
+		files = append(files, sampleFile{p, st.Size()})
+		return true
+	}
+walk:
+	for _, p := range paths {
+		if expired() {
+			out.Truncated = true
+			break
+		}
+		st, err := os.Lstat(p)
+		if err != nil {
+			return out, err
+		}
+		if !st.IsDir() {
+			if !add(p, st) {
+				break walk
+			}
+			continue
+		}
+		stop := false
+		_ = filepath.WalkDir(p, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil // unreadable entries are skipped, not fatal
+			}
+			if expired() {
+				out.Truncated = true
+				stop = true
+				return fs.SkipAll
+			}
+			info, err := d.Info()
+			if err != nil || d.Type()&fs.ModeSymlink != 0 {
+				return nil
+			}
+			if !add(path, info) {
+				stop = true
+				return fs.SkipAll
+			}
+			return nil
+		})
+		if stop {
+			break walk
+		}
+	}
+	if len(files) == 0 {
+		return out, nil
+	}
+
+	// too many files to read a chunk from each: take an even spread of them
+	if len(files) > sampleMaxChosen {
+		out.Truncated = true
+		chosen := make([]sampleFile, 0, sampleMaxChosen)
+		for i := 0; i < sampleMaxChosen; i++ {
+			chosen = append(chosen, files[i*len(files)/sampleMaxChosen])
+		}
+		out.Files, out.TotalBytes = len(files), 0
+		for _, f := range files {
+			out.TotalBytes += f.size
+		}
+		files = chosen
+	} else {
+		out.Files = len(files)
+		for _, f := range files {
+			out.TotalBytes += f.size
+		}
+	}
+
+	var sumChosen int64
+	for _, f := range files {
+		sumChosen += f.size
+	}
+	var chunks []sampleChunkData
+	for _, f := range files {
+		if expired() {
+			out.Truncated = true
+			break
+		}
+		n := int(float64(sampleBudget) * float64(f.size) / float64(sumChosen) / sampleChunk)
+		if n < 1 {
+			n = 1
+		}
+		if maxN := int((f.size + sampleChunk - 1) / sampleChunk); n > maxN {
+			n = maxN
+		}
+		got, err := readSpread(f, n)
+		if err != nil || len(got) == 0 {
+			continue
+		}
+		var read int64
+		for _, c := range got {
+			read += int64(len(c))
+		}
+		if out.Bytes+read > sampleBudget {
+			out.Truncated = true
+			break
+		}
+		out.Bytes += read
+		w := float64(f.size) / float64(read)
+		for _, c := range got {
+			chunks = append(chunks, sampleChunkData{c, w})
+		}
+	}
+	if len(chunks) == 0 {
+		return out, nil
+	}
+
+	var wRaw, wEntropy float64
+	raw := make([][]byte, len(chunks))
+	for i, c := range chunks {
+		raw[i] = c.data
+		wr := c.weight * float64(len(c.data))
+		wRaw += wr
+		wEntropy += wr * compress.Entropy(c.data)
+	}
+	out.Entropy = wEntropy / wRaw
+
+	s2buf := make([]byte, s2.MaxEncodedLen(sampleChunk))
+	s2Sizes, s2Speed := measureCodec(raw, func(src []byte) int { return len(s2.Encode(s2buf, src)) })
+	out.S2Ratio, out.S2MBps = weightedRatio(chunks, s2Sizes), s2Speed
+
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedBetterCompression),
+		zstd.WithEncoderConcurrency(1), zstd.WithZeroFrames(true))
+	if err != nil {
+		return out, err
+	}
+	defer enc.Close()
+	zbuf := make([]byte, 0, sampleChunk*2)
+	zSizes, zSpeed := measureCodec(raw, func(src []byte) int { return len(enc.EncodeAll(src, zbuf[:0])) })
+	out.ZstdRatio, out.ZstdMBps = weightedRatio(chunks, zSizes), zSpeed
+	return out, nil
+}
+
+// readSpread reads n chunks evenly spread over the file: the first at the
+// start, the last at the end, the rest in between.
+func readSpread(f sampleFile, n int) ([][]byte, error) {
+	h, err := os.Open(f.path)
+	if err != nil {
+		return nil, err
+	}
+	defer h.Close()
+	size := int64(sampleChunk)
+	if f.size < size {
+		size = f.size
+	}
+	var out [][]byte
+	for i := 0; i < n; i++ {
+		var pos int64
+		if n > 1 {
+			pos = (f.size - size) * int64(i) / int64(n-1)
+		}
+		buf := make([]byte, size)
+		got, err := h.ReadAt(buf, pos)
+		if got == 0 {
+			if err == nil || errors.Is(err, os.ErrClosed) {
+				continue
+			}
+			return out, err
+		}
+		out = append(out, buf[:got])
+	}
+	return out, nil
+}
+
+// measureCodec runs encode over every chunk and returns each compressed size
+// and the speed in MB/s. The chunks are encoded repeatedly until enough time
+// has passed to trust the clock.
+func measureCodec(chunks [][]byte, encode func(src []byte) int) (sizes []int, mbps float64) {
+	var rawTotal int64
+	for _, c := range chunks {
+		rawTotal += int64(len(c))
+	}
+	sizes = make([]int, len(chunks))
+	t0 := time.Now()
+	passes := 0
+	for {
+		for i, c := range chunks {
+			n := encode(c)
+			if passes == 0 {
+				sizes[i] = n
+			}
+		}
+		passes++
+		if time.Since(t0) >= measureMinTime || passes >= measureMaxPasses {
+			break
+		}
+	}
+	elapsed := time.Since(t0).Seconds()
+	if elapsed <= 0 {
+		elapsed = 1e-9
+	}
+	return sizes, float64(rawTotal) * float64(passes) / elapsed / 1e6
+}
+
+// weightedRatio is compressed/raw weighted by how much of the files each chunk
+// stands for. A chunk that does not shrink is sent as stored, so it counts as 1.
+func weightedRatio(chunks []sampleChunkData, sizes []int) float64 {
+	var num, den float64
+	for i, c := range chunks {
+		raw := float64(len(c.data))
+		num += c.weight * math.Min(float64(sizes[i]), raw)
+		den += c.weight * raw
+	}
+	if den == 0 {
+		return 1
+	}
+	return num / den
+}
