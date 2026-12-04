@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/schollz/croc/v11/src/comm"
 	"github.com/schollz/croc/v11/src/croc"
 	"github.com/schollz/croc/v11/src/utils"
 	"github.com/skip2/go-qrcode"
@@ -27,6 +28,12 @@ type App struct {
 
 	bench benchState
 
+	// tn is the embedded tailnet member; relayFwd makes a locally hosted relay
+	// reachable on it.
+	tn       *tailnetManager
+	fwdMu    sync.Mutex
+	relayFwd func()
+
 	settingsMu sync.Mutex
 	settings   Settings
 }
@@ -41,10 +48,13 @@ func NewApp() *App {
 	tm.logger = lm
 	rm.logger = lm
 	return &App{
-		tm:       tm,
-		rm:       rm,
-		hm:       hm,
-		lm:       lm,
+		tm: tm,
+		rm: rm,
+		hm: hm,
+		lm: lm,
+		tn: newTailnetManager(tailnetDir(), newTsnetNode, func(level, format string, args ...interface{}) {
+			lm.log(level, "tailnet", format, args...)
+		}),
 		settings: loadSettings(),
 	}
 }
@@ -58,13 +68,16 @@ func (a *App) ServiceStartup(_ context.Context, _ application.ServiceOptions) er
 		}
 	})
 	a.logInfo("app", "croc-desktop started")
+	a.tn.reconnectIfSaved() // rejoin the tailnet from an earlier session, if any
 	return nil
 }
 
 // ServiceShutdown cancels any in-flight transfer and stops a hosted relay.
 func (a *App) ServiceShutdown() error {
 	a.tm.cancelTransfer()
+	a.stopRelayForward()
 	a.rm.stop()
+	a.tn.disconnect()
 	return nil
 }
 
@@ -187,7 +200,7 @@ func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *c
 	}
 	a.settingsMu.Lock()
 	opts := buildCrocOptions(a.settings, true)
-	ctx = withProxySettings(ctx, a.settings)
+	ctx = a.withTransferProxy(ctx)
 	a.settingsMu.Unlock()
 	a.applyMonitorOptions(&opts)
 	if tech != nil {
@@ -267,7 +280,7 @@ func (a *App) StartReceive(code string, outDir string) error {
 	}
 	a.settingsMu.Lock()
 	opts := buildCrocOptions(a.settings, false)
-	ctx = withProxySettings(ctx, a.settings)
+	ctx = a.withTransferProxy(ctx)
 	a.settingsMu.Unlock()
 	a.applyMonitorOptions(&opts)
 	opts.SharedSecret = code
@@ -406,11 +419,78 @@ func (a *App) SaveSettings(s Settings) error {
 // --- relay ---
 
 func (a *App) StartRelay(ports []string, password string) error {
-	return a.rm.start(ports, password)
+	if err := a.rm.start(ports, password); err != nil {
+		return err
+	}
+	a.syncRelayForward()
+	return nil
 }
 
 func (a *App) StopRelay() {
+	a.stopRelayForward()
 	a.rm.stop()
+}
+
+// --- tailnet ---
+
+// TailnetConnect joins the tailnet with an auth key (empty when this machine
+// joined before). It blocks until the node is online or has failed.
+func (a *App) TailnetConnect(authKey string, hostname string) error {
+	if err := a.tn.connect(strings.TrimSpace(authKey), hostname); err != nil {
+		return err
+	}
+	a.syncRelayForward()
+	return nil
+}
+
+func (a *App) TailnetDisconnect() {
+	a.stopRelayForward()
+	a.tn.disconnect()
+}
+
+func (a *App) GetTailnetState() tailnetState {
+	return a.tn.state()
+}
+
+// transferProxy is the SOCKS5/HTTP proxy a transfer starts with now. Caller
+// must hold settingsMu.
+func (a *App) transferProxy() (socks5, httpProxy string) {
+	return proxyFor(a.settings, a.tn.routeFor(a.settings.RelayAddress))
+}
+
+func (a *App) withTransferProxy(ctx context.Context) context.Context {
+	socks5, httpProxy := a.transferProxy()
+	return comm.WithProxy(ctx, socks5, httpProxy)
+}
+
+// syncRelayForward makes the relay hosted by this app reachable on the
+// tailnet, when both are up. Safe to call at any time.
+func (a *App) syncRelayForward() {
+	a.fwdMu.Lock()
+	defer a.fwdMu.Unlock()
+	if a.relayFwd != nil {
+		a.relayFwd()
+		a.relayFwd = nil
+	}
+	st := a.rm.state()
+	if !st.Running || a.tn.state().State != "online" {
+		return
+	}
+	stop, err := a.tn.forwardRelay(st.Ports)
+	if err != nil {
+		a.logWarn("tailnet", "could not share the relay on the tailnet: %s", err)
+		return
+	}
+	a.relayFwd = stop
+}
+
+func (a *App) stopRelayForward() {
+	a.fwdMu.Lock()
+	defer a.fwdMu.Unlock()
+	if a.relayFwd != nil {
+		a.relayFwd()
+		a.relayFwd = nil
+	}
 }
 
 func (a *App) GetRelayState() relayState {

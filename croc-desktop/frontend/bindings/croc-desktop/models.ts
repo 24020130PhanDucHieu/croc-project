@@ -1050,6 +1050,45 @@ export class seriesPoint {
     }
 }
 
+/**
+ * tailnetState is what the UI shows. It never holds the auth key.
+ */
+export class tailnetState {
+    /**
+     * off | connecting | online | error
+     */
+    "state": string;
+    "ip": string;
+    "hostname": string;
+    "error": string;
+
+    /** Creates a new tailnetState instance. */
+    constructor($$source: Partial<tailnetState> = {}) {
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+        if (!("ip" in $$source)) {
+            this["ip"] = "";
+        }
+        if (!("hostname" in $$source)) {
+            this["hostname"] = "";
+        }
+        if (!("error" in $$source)) {
+            this["error"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new tailnetState instance from a string or object.
+     */
+    static createFrom($$source: any = {}): tailnetState {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new tailnetState($$parsedSource as Partial<tailnetState>);
+    }
+}
+
 export class techniquePreset {
     "id": string;
     "name": string;
