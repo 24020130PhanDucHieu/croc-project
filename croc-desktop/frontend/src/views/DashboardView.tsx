@@ -101,6 +101,7 @@ export default function DashboardView({ transfer, go }: { transfer: TransferMode
             samples={transfer.samples}
             phase={transfer.phase}
             direction={transfer.direction}
+            showTitle={false}
           />
           {transfer.samples.length > 1 && <LiveSpeedChart samples={transfer.samples} />}
         </section>
@@ -109,7 +110,7 @@ export default function DashboardView({ transfer, go }: { transfer: TransferMode
           <header className="panel-head">
             <h3 className="panel-title">{t("dash.totals")}</h3>
           </header>
-          <div className="kpi-row">
+          <div className="kpi-row kpi-row-quad">
             <div className="kpi">
               <span className="kpi-label">{t("dash.transfers")}</span>
               <span className="kpi-value">{totals.transfers}</span>

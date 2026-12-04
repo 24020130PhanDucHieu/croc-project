@@ -50,10 +50,13 @@ export default function TransferTopology({
   samples,
   phase,
   direction,
+  showTitle = true,
 }: {
   samples: Sample[];
   phase: Phase;
   direction: Direction | null;
+  /** off when the surrounding card already carries the same heading */
+  showTitle?: boolean;
 }) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null);
@@ -187,7 +190,7 @@ export default function TransferTopology({
 
   return (
     <div className={`topo topo-${model.state}`} ref={wrap}>
-      <span className="panel-label">{t("topo.title")}</span>
+      {showTitle && <span className="panel-label">{t("topo.title")}</span>}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
