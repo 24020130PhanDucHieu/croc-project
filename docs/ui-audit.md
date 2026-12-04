@@ -29,7 +29,7 @@ Chụp ở cửa sổ rộng 1100 px, giao diện sáng, chế độ `?preview=1
 
 ## Chưa kiểm tra được
 
-Giao diện tối, cửa sổ hẹp 900 px, và các trạng thái đang truyền/lỗi (dữ liệu preview không có).
+Các trạng thái đang truyền/lỗi (dữ liệu preview không có). Giao diện tối và cửa sổ 900 px đã kiểm tra sau đó, xem phần Tiến độ.
 
 ## Tiến độ sửa (5/12/2026)
 
