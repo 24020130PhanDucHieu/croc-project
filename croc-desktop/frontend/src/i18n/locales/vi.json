@@ -504,6 +504,7 @@
   "stageDesc.recipient-ready": "Bên nhận đã chấp nhận và mở các kết nối dữ liệu.",
   "stageDesc.transferring": "Các chunk dữ liệu đang chạy trên các kết nối dữ liệu.",
   "stageDesc.waiting": "Đã vào phòng, chờ bên kia dùng cùng mã để vào.",
+  "start.busy": "Đang có một lần truyền khác chạy. Hủy nó (hoặc đợi nó xong) rồi thử lại; nếu vẫn không được, hãy đóng và mở lại ứng dụng.",
   "status.busy": "Đang truyền",
   "status.cancelled": "Đã hủy lần truyền.",
   "status.complete": "Truyền xong.",

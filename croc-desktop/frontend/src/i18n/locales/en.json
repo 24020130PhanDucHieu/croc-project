@@ -504,6 +504,7 @@
   "stageDesc.recipient-ready": "The receiver accepted and opened its data connections.",
   "stageDesc.transferring": "Data chunks flowing over the data connections.",
   "stageDesc.waiting": "In the room, waiting for the other side to join with the same code.",
+  "start.busy": "Another transfer is still running. Cancel it (or wait for it to finish) and try again; if that does not help, restart the app.",
   "status.busy": "Transfer running",
   "status.cancelled": "Transfer cancelled.",
   "status.complete": "Transfer complete.",

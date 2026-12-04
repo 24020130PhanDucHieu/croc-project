@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { App as Backend, copyToClipboard, Settings } from "../api";
 import { TransferModel } from "../useTransfer";
 import { useT } from "../i18n";
+import { StartBusyError, startRecovering } from "../startRecovering";
 import ActionBar from "../components/ActionBar";
 import { FileRow } from "../components/FileRow";
 import CameraScan from "../components/CameraScan";
@@ -156,11 +157,18 @@ export default function ReceiveView({
       // or a share link carrying the code
       const normalized = await Backend.NormalizeCode(code);
       if (normalized !== code.trim()) setCode(normalized);
+      // nothing on screen but the backend still busy = a leftover transfer
+      const leftover = transfer.phase === "idle";
       transfer.reset(); // a stale state from the last transfer must not look like an early event
-      await Backend.StartReceive(normalized, outDir);
+      await startRecovering(
+        () => Backend.StartReceive(normalized, outDir),
+        () => Backend.CancelTransfer(),
+        () => Backend.IsTransferRunning(),
+        { canRecover: leftover }
+      );
       transfer.begin("receive", "");
     } catch (e) {
-      setStartError(errMsg(e));
+      setStartError(e instanceof StartBusyError ? t("start.busy") : errMsg(e));
     } finally {
       setStarting(false);
     }

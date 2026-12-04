@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { App as Backend, formatBytes, onEvent } from "../api";
 import { TransferModel } from "../useTransfer";
 import { useT } from "../i18n";
+import { StartBusyError, startRecovering } from "../startRecovering";
 import ActionBar from "../components/ActionBar";
 import DropZone from "../components/DropZone";
 import CodeDisplay from "../components/CodeDisplay";
@@ -108,14 +109,18 @@ export default function SendView({
     setStartError(null);
     setStarting(true);
     try {
+      // nothing on screen but the backend still busy = a leftover transfer
+      const leftover = transfer.phase === "idle";
       transfer.reset(); // a stale state from the last transfer must not look like an early event
-      const code =
-        mode === "files"
-          ? await Backend.StartSendWith(paths, tech)
-          : await Backend.StartSendText(text);
+      const code = await startRecovering(
+        () => (mode === "files" ? Backend.StartSendWith(paths, tech) : Backend.StartSendText(text)),
+        () => Backend.CancelTransfer(),
+        () => Backend.IsTransferRunning(),
+        { canRecover: leftover }
+      );
       transfer.begin("send", code);
     } catch (e) {
-      setStartError(errMsg(e));
+      setStartError(e instanceof StartBusyError ? t("start.busy") : errMsg(e));
     } finally {
       setStarting(false);
     }
