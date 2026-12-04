@@ -108,6 +108,7 @@ export default function SendView({
     setStartError(null);
     setStarting(true);
     try {
+      transfer.reset(); // a stale state from the last transfer must not look like an early event
       const code =
         mode === "files"
           ? await Backend.StartSendWith(paths, tech)

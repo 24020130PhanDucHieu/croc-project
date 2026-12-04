@@ -156,6 +156,7 @@ export default function ReceiveView({
       // or a share link carrying the code
       const normalized = await Backend.NormalizeCode(code);
       if (normalized !== code.trim()) setCode(normalized);
+      transfer.reset(); // a stale state from the last transfer must not look like an early event
       await Backend.StartReceive(normalized, outDir);
       transfer.begin("receive", "");
     } catch (e) {

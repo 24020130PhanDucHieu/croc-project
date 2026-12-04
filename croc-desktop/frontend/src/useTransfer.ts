@@ -51,7 +51,7 @@ interface TransferData {
   lastStats: ProgressPayload | null;
 }
 
-const initial: TransferData = {
+export const initialTransfer: TransferData = {
   direction: null,
   phase: "idle",
   code: "",
@@ -96,11 +96,29 @@ export function toSample(
 
 type SampleWithFile = Sample & { fileDone: number };
 
+/**
+ * beginTransfer applies the start call's result to the model. The backend
+ * emits its events synchronously with the start call, and a transfer that
+ * fails or is cancelled within milliseconds sends its terminal event before the
+ * call's promise resolves. Those early events are the truth: anything already
+ * past "idle" is kept, never rolled back to "connecting" (which no further
+ * event would ever clear). Callers reset the model before starting so a stale
+ * state from an earlier transfer cannot be mistaken for an early event.
+ */
+export function beginTransfer(
+  prev: TransferData,
+  direction: Direction,
+  code: string
+): TransferData {
+  if (prev.phase === "idle") return { ...initialTransfer, direction, code, phase: "connecting" };
+  return { ...prev, direction, code };
+}
+
 // useTransfer subscribes to the backend transfer events once, at the app
 // root. Only one transfer can run at a time, so this is a single global
 // model shared by the Send and Receive views.
 export function useTransfer(): TransferModel {
-  const [t, setT] = useState<TransferData>(initial);
+  const [t, setT] = useState<TransferData>(initialTransfer);
 
   useEffect(() => {
     const offs = [
@@ -133,19 +151,13 @@ export function useTransfer(): TransferModel {
     return () => offs.forEach((off) => off());
   }, []);
 
-  const begin = useCallback((direction: Direction, code: string) => {
-    setT((p) => {
-      // The backend emits its first state (e.g. "waiting" for a send)
-      // synchronously with the start call, and over the server-mode HTTP+WS
-      // transport that event can land before the call's promise resolves.
-      // Don't regress an already-live phase back to "connecting".
-      const live = p.phase === "connecting" || p.phase === "waiting" || p.phase === "transferring";
-      return { ...initial, direction, code, phase: live ? p.phase : "connecting" };
-    });
-  }, []);
+  const begin = useCallback(
+    (direction: Direction, code: string) => setT((p) => beginTransfer(p, direction, code)),
+    []
+  );
   const clearAccept = useCallback(() => setT((p) => ({ ...p, accept: null })), []);
   const clearOverwrite = useCallback(() => setT((p) => ({ ...p, overwrite: null })), []);
-  const reset = useCallback(() => setT(initial), []);
+  const reset = useCallback(() => setT(initialTransfer), []);
 
   return { ...t, begin, clearAccept, clearOverwrite, reset };
 }
