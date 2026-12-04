@@ -196,3 +196,7 @@ Cột "oracle" (mỗi đoạn 256 KiB chọn block tốt nhất sau khi biết k
 - Lưu ý: bộ text/log là dữ liệu sinh tổng hợp (lặp từ/dòng), nên mức giảm trên file thật có thể khác.
 
 Chưa thay đổi giao thức. Nếu muốn thử, hướng ít rủi ro nhất là đo thật chunk 64/128 KiB (thương lượng tính năng mới) thay vì làm block biến thiên theo entropy.
+
+## 3. Đánh giá chế độ Tự động
+
+Chế độ "Tự động" chọn kỹ thuật theo file và tốc độ đường truyền được đo riêng trên 39 ô: xem [auto-technique-evaluation.md](auto-technique-evaluation.md).

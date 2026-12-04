@@ -1,0 +1,12 @@
+file,rate_mbps,preset,class,analyze_s,reason
+test-800mb.zip,1,chi-s2,incompressible,0.04,"Dữ liệu gần như không nén được (entropy 8.0 bit/byte, còn ~100%): bỏ nén mạnh để khỏi tốn CPU, bộ điều khiển sẽ gửi nguyên. (băng thông lấy từ: giới hạn upload)"
+test-800mb.zip,10,chi-s2,incompressible,0.03,"Dữ liệu gần như không nén được (entropy 8.0 bit/byte, còn ~100%): bỏ nén mạnh để khỏi tốn CPU, bộ điều khiển sẽ gửi nguyên. (băng thông lấy từ: giới hạn upload)"
+test-800mb.zip,100,chi-s2,incompressible,0.03,"Dữ liệu gần như không nén được (entropy 8.0 bit/byte, còn ~100%): bỏ nén mạnh để khỏi tốn CPU, bộ điều khiển sẽ gửi nguyên. (băng thông lấy từ: giới hạn upload)"
+test-am-thanh-32mb.wav,1,toi-uu,light,0.05,"Dữ liệu nén được ít (S2 còn ~100%, zstd mạnh còn ~93%). Băng thông ~0.1 MB/s đủ chậm nên zstd mạnh nhanh hơn ~2%: bật đủ kỹ thuật. (băng thông lấy từ: giới hạn upload)"
+test-am-thanh-32mb.wav,10,chi-s2,light,0.04,"Dữ liệu nén được ít (S2 còn ~100%, zstd mạnh còn ~94%). Băng thông ~1.2 MB/s: zstd mạnh (46 MB/s) không lợi hơn S2 nên tắt để đỡ tốn CPU. (băng thông lấy từ: giới hạn upload)"
+test-am-thanh-32mb.wav,100,chi-s2,light,0.04,"Dữ liệu nén được ít (S2 còn ~100%, zstd mạnh còn ~93%). Băng thông ~12.5 MB/s: zstd mạnh (45 MB/s) không lợi hơn S2 nên tắt để đỡ tốn CPU. (băng thông lấy từ: giới hạn upload)"
+test-bang-du-lieu-30mb.csv,1,toi-uu,compressible,0.04,"Dữ liệu nén tốt (S2 còn ~47%, zstd mạnh còn ~27%). Băng thông ~0.1 MB/s đủ chậm nên zstd mạnh nhanh hơn ~39%: bật đủ kỹ thuật. (băng thông lấy từ: giới hạn upload)"
+test-bang-du-lieu-30mb.csv,10,toi-uu,compressible,0.05,"Dữ liệu nén tốt (S2 còn ~45%, zstd mạnh còn ~27%). Băng thông ~1.2 MB/s đủ chậm nên zstd mạnh nhanh hơn ~30%: bật đủ kỹ thuật. (băng thông lấy từ: giới hạn upload)"
+test-bang-du-lieu-30mb.csv,100,chi-s2,compressible,0.05,"Dữ liệu nén tốt (S2 còn ~45%, zstd mạnh còn ~27%). Băng thông ~12.5 MB/s: zstd mạnh (38 MB/s) không lợi hơn S2 nên tắt để đỡ tốn CPU. (băng thông lấy từ: giới hạn upload)"
+test-hinh-anh-18mb.bmp,1,toi-uu,compressible,0.05,"Dữ liệu nén tốt (S2 còn ~42%, zstd mạnh còn ~26%). Băng thông ~0.1 MB/s đủ chậm nên zstd mạnh nhanh hơn ~34%: bật đủ kỹ thuật. (băng thông lấy từ: giới hạn upload)"
+test-hinh-anh-18mb.bmp,10,toi-uu,compressible,0.05,"Dữ liệu nén tốt (S2 còn ~41%, zstd mạnh còn ~26%). Băng thông ~1.2 MB/s đủ chậm nên zstd mạnh nhanh hơn ~23%: bật đủ kỹ thuật. (băng thông lấy từ: giới hạn upload)"
