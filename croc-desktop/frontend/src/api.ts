@@ -165,6 +165,8 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
       },
     });
   previewStub.PathsIsDir = () => Promise.resolve([]);
+  // two demo files, so the Send tab can show the automatic technique choice
+  previewStub.PickFiles = () => Promise.resolve(["D:/demo/server.log", "D:/demo/video.mp4"]);
   previewStub.GetLanAddresses = () => Promise.resolve(["192.168.1.20"]);
   previewStub.RunCompare = () => Promise.resolve();
   {

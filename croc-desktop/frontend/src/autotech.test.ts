@@ -1,4 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { TechniqueAdvice } from "./api";
+import { createAdviceLoader, nextAuto } from "./autotech";
+
 type WailsApp = typeof import("./api").App;
 
 // The stubs only exist with ?preview=1 in a browser, so fake that window
@@ -39,5 +42,59 @@ describe("preview AnalyzeForTechnique", () => {
     expect(none.tech.adaptive).toBe(true);
     const odd = await App.AnalyzeForTechnique(["D:/x/weird.xyz"]);
     expect(odd.class).toBe("unknown");
+  });
+});
+
+const advice = (reason: string): TechniqueAdvice => ({
+  tech: { adaptive: true, entropySkip: true, backoff: true, zstdBest: false, pipeline: false },
+  class: "light",
+  reason,
+  linkMBps: 0,
+  linkSource: "unknown",
+  sampleRatio: 1,
+  entropy: 7,
+});
+
+describe("nextAuto", () => {
+  it("stays on for advice and turns off for manual choices", () => {
+    expect(nextAuto(true, "advice")).toBe(true);
+    expect(nextAuto(false, "advice")).toBe(false);
+    expect(nextAuto(true, "manual")).toBe(false);
+    expect(nextAuto(true, "preset")).toBe(false);
+  });
+});
+
+describe("createAdviceLoader", () => {
+  it("ignores an older answer that arrives after a newer one", async () => {
+    const resolvers: Array<(a: TechniqueAdvice) => void> = [];
+    const loader = createAdviceLoader(() => new Promise((r) => resolvers.push(r)));
+    const seen: Array<string | null> = [];
+    loader.load(["a"], (a) => seen.push(a?.reason ?? null));
+    loader.load(["a", "b"], (a) => seen.push(a?.reason ?? null));
+    resolvers[1](advice("new"));
+    resolvers[0](advice("old"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual(["new"]);
+  });
+  it("reports no advice for an empty list without asking the backend", () => {
+    const fetchAdvice = vi.fn();
+    const seen: Array<TechniqueAdvice | null> = [];
+    createAdviceLoader(fetchAdvice).load([], (a) => seen.push(a));
+    expect(seen).toEqual([null]);
+    expect(fetchAdvice).not.toHaveBeenCalled();
+  });
+  it("reports no advice when the analysis fails", async () => {
+    const seen: Array<TechniqueAdvice | null> = [];
+    createAdviceLoader(() => Promise.reject(new Error("x"))).load(["a"], (a) => seen.push(a));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual([null]);
+  });
+  it("drops an answer after cancel", async () => {
+    const seen: Array<TechniqueAdvice | null> = [];
+    const loader = createAdviceLoader(() => Promise.resolve(advice("late")));
+    loader.load(["a"], (a) => seen.push(a));
+    loader.cancel();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual([]);
   });
 });

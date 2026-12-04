@@ -14,7 +14,8 @@ import LiveDetails from "../components/live/LiveDetails";
 import { MonitorState, emptyMonitor } from "../monitor";
 import { deriveRates } from "../compression";
 import { etaSeconds, formatEta } from "../live";
-import type { Technique } from "../api";
+import type { Technique, TechniqueAdvice } from "../api";
+import { createAdviceLoader, nextAuto } from "../autotech";
 import { FileRow } from "../components/FileRow";
 
 function errMsg(e: unknown): string {
@@ -36,21 +37,35 @@ export default function SendView({
     zstdBest: true,
     pipeline: false,
   });
-  // the remembered choice must not overwrite one the user already made
-  const touchedTech = useRef(false);
+  // automatic mode picks the techniques from the files; any hand choice ends it
+  const [auto, setAuto] = useState(true);
+  const [analysed, setAnalysed] = useState<{
+    paths: string[];
+    advice: TechniqueAdvice | null;
+  }>({ paths: [], advice: null });
+  const adviceLoader = useRef(createAdviceLoader((p) => Backend.AnalyzeForTechnique(p)));
   const changeTech = (t: Technique) => {
-    touchedTech.current = true;
+    setAuto(nextAuto(auto, "manual"));
+    adviceLoader.current.cancel();
     setTech(t);
   };
-  useEffect(() => {
-    Backend.GetLastTechnique()
-      .then((t) => {
-        if (!touchedTech.current) setTech(t);
-      })
-      .catch(() => {});
-  }, []);
   const [mode, setMode] = useState<"files" | "text">("files");
   const [paths, setPaths] = useState<string[]>([]);
+  // waiting for the backend while the answer on screen is for other files
+  const analyzing = auto && paths.length > 0 && analysed.paths !== paths;
+  const advice = analysed.paths === paths ? analysed.advice : null;
+  useEffect(() => {
+    const loader = adviceLoader.current;
+    if (!auto) {
+      loader.cancel();
+      return;
+    }
+    loader.load(paths, (a) => {
+      setAnalysed({ paths, advice: a });
+      if (a) setTech(a.tech);
+    });
+    return () => loader.cancel();
+  }, [auto, paths]);
   const [text, setText] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -218,7 +233,16 @@ export default function SendView({
         </>
       )}
 
-      {mode === "files" && <TechniquePicker value={tech} onChange={changeTech} />}
+      {mode === "files" && (
+        <TechniquePicker
+          value={tech}
+          onChange={changeTech}
+          auto={auto}
+          onAutoChange={setAuto}
+          advice={advice}
+          analyzing={analyzing}
+        />
+      )}
       {mode === "files" && <ComparePanel paths={paths} />}
 
       {startError && <p className="error-text">{startError}</p>}

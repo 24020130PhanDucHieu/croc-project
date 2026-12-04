@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { App as Backend, Technique, TechniquePreset } from "../../api";
+import { App as Backend, Technique, TechniqueAdvice, TechniquePreset } from "../../api";
 import { TECHNIQUE_KEYS } from "../../live";
 import { useT } from "../../i18n";
 
@@ -21,9 +21,18 @@ const same = (a: Technique, b: Technique) => TECHNIQUE_KEYS.every((k) => a[k] ==
 export default function TechniquePicker({
   value,
   onChange,
+  auto,
+  onAutoChange,
+  advice,
+  analyzing = false,
 }: {
   value: Technique;
+  /** a preset or a single switch chosen by hand (turns automatic mode off) */
   onChange: (t: Technique) => void;
+  auto: boolean;
+  onAutoChange: (on: boolean) => void;
+  advice: TechniqueAdvice | null;
+  analyzing?: boolean;
 }) {
   const t = useT();
   const [presets, setPresets] = useState<TechniquePreset[]>([]);
@@ -32,7 +41,7 @@ export default function TechniquePicker({
       .then(setPresets)
       .catch(() => setPresets([]));
   }, []);
-  const active = presets.find((p) => same(p.tech, value));
+  const active = auto ? undefined : presets.find((p) => same(p.tech, value));
   const set = (k: keyof Technique, on: boolean) => onChange({ ...value, [k]: on });
   // the switches below the controller only mean something when it is on
   const dependent = (k: keyof Technique) => k !== "adaptive" && !value.adaptive;
@@ -40,10 +49,21 @@ export default function TechniquePicker({
     <section className="card technique" aria-label={t("tech.title")}>
       <header className="panel-head">
         <h3 className="panel-title">{t("tech.title")}</h3>
-        <span className="badge">{active ? active.name : t("tech.custom")}</span>
+        <span className="badge">
+          {auto ? t("tech.auto") : active ? active.name : t("tech.custom")}
+        </span>
       </header>
       <p className="hint">{t("tech.lead")}</p>
       <div className="chips">
+        <button
+          type="button"
+          className={auto ? "chip chip-on" : "chip"}
+          aria-pressed={auto}
+          title={t("tech.auto.desc")}
+          onClick={() => onAutoChange(!auto)}
+        >
+          {t("tech.auto")}
+        </button>
         {presets.map((p) => (
           <button
             key={p.id}
@@ -56,6 +76,11 @@ export default function TechniquePicker({
           </button>
         ))}
       </div>
+      {auto && (
+        <p className="hint technique-advice" aria-live="polite">
+          {analyzing ? t("tech.auto.analyzing") : advice ? advice.reason : t("tech.auto.waiting")}
+        </p>
+      )}
       <ul className="technique-list">
         {TECHNIQUE_KEYS.map((k) => (
           <li key={k} className={dependent(k) ? "technique-off" : ""}>
