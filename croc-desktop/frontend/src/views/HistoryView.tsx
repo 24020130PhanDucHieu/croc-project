@@ -1,3 +1,4 @@
+import { formatWhen } from "../datetime";
 import { useCallback, useEffect, useState } from "react";
 import { App as Backend, HistoryItem, formatBytes, onEvent } from "../api";
 import { FileRow } from "../components/FileRow";
@@ -63,10 +64,7 @@ export default function HistoryView() {
 
 function HistoryRow({ item }: { item: HistoryItem }) {
   const t = useT();
-  const when = new Date(item.time).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const when = formatWhen(item.time);
   const extra = (item.totalFiles ?? 0) - Math.min(item.files?.length ?? 0, MAX_SHOWN);
   return (
     <li className="history-item">

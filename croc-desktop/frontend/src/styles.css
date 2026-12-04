@@ -413,6 +413,11 @@ pre,
   gap: var(--space-sm);
 }
 
+/* in a row of buttons: set this one apart on the far side (e.g. delete) */
+.btn-push {
+  margin-left: auto;
+}
+
 /* the action of a card, at its bottom right */
 .card-actions {
   display: flex;

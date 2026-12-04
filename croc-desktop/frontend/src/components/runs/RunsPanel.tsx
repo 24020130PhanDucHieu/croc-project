@@ -1,3 +1,4 @@
+import { formatWhen } from "../../datetime";
 import { useMemo, useState } from "react";
 import { App as Backend, RunRecord, formatBytes } from "../../api";
 import { SortKey, filterRuns, kpis, sortRuns, speedupMap } from "../../runs";
@@ -178,12 +179,7 @@ export default function RunsPanel({ runs, selected, onSelect, onChanged, live }:
             <tbody>
               {shown.map((r) => {
                 const x = sp.get(r.id);
-                const when = new Date(r.startedAt).toLocaleString(undefined, {
-                  day: "2-digit",
-                  month: "2-digit",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                });
+                const when = formatWhen(r.startedAt, undefined, true);
                 return (
                   <tr key={r.id} className={selected.has(r.id) ? "row-picked" : ""}>
                     <td>

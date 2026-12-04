@@ -66,7 +66,11 @@ export default function RunsExportBar({
         >
           {t("runs.export.openFolder")}
         </button>
-        <button className="btn btn-ghost btn-danger" disabled={total === 0} onClick={clearAll}>
+        <button
+          className="btn btn-ghost btn-danger btn-push"
+          disabled={total === 0}
+          onClick={clearAll}
+        >
           {t("runs.clearAll")}
         </button>
       </div>
