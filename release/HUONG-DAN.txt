@@ -1,0 +1,30 @@
+CROC-DESKTOP - CHAY TREN MAY KHAC
+=================================
+
+1) Chep ca thu muc nay (hoac giai nen file zip) sang may can chay. Khong can cai dat.
+   Bam doi vao  mo-croc-desktop.bat  (hoac croc-desktop.exe).
+   Can Windows 10/11 co Microsoft Edge WebView2 (Windows 11 co san).
+
+2) Hai may phai gap nhau qua mot "relay":
+   - Cach A (can internet): dung relay cong cong mac dinh - khong can lam gi.
+   - Cach B (cung mang LAN, khong can internet): tren MOT may, vao tab "Relay" -> "Bat relay".
+     Tab hien dia chi dang  192.168.x.x:9009. Tren may con lai: Cai dat -> Dia chi relay,
+     nhap dia chi do, dung cung mat khau relay, bam Luu.
+
+3) Gui file:  tab "Gui" -> chon file -> chon "Ky thuat dung cho lan truyen nay"
+   (hoac bo san: Toi uu / croc goc / Chi S2) -> bam Gui. Ma hien ra, doc cho nguoi nhan.
+   Trong luc gui, ngay trong tab Gui ban thay: toc do thoi gian thuc, duong truyen,
+   tung chunk (codec, byte truoc/sau, entropy), bo dieu khien va cac quyet dinh.
+
+4) Nhan file:  tab "Nhan" -> nhap ma -> Nhan. Tab Nhan cung hien luong chunk truc tiep.
+
+5) So sanh cac ky thuat: tab "Gui" -> muc "So sanh cac ky thuat" -> chon cac bo ky thuat,
+   bang thong, du lieu (file da chon hoac du lieu mau) -> "Chay so sanh".
+   App tu gui cung mot du lieu cho tung bo ky thuat qua duong truyen gioi han bang thong
+   va kiem tra SHA-256. Khong can may thu hai.
+
+6) Tab "Giam sat" la tong quan (cac buoc giao thuc, ket noi, bao mat, xuat bao cao).
+   Tab "Cach hoat dong" giai thich tung ky thuat kem tham so va so do do duoc.
+
+Luu y: Windows co the hoi tuong lua (Firewall) lan dau - hay cho phep mang rieng.
+Linux/macOS chua duoc kiem tra.
