@@ -48,6 +48,9 @@ type tailnetManager struct {
 	dir     string
 	factory tailnetFactory
 	logf    func(level, format string, args ...interface{})
+	// onOnline runs after every successful join (also a background rejoin), so
+	// a relay that is already running gets shared on the tailnet.
+	onOnline func()
 
 	mu        sync.Mutex
 	gen       int
@@ -145,14 +148,32 @@ func (m *tailnetManager) socksAddr() string {
 // connect joins the tailnet and blocks until it is online or has failed.
 // authKey may be empty only when a saved identity exists.
 func (m *tailnetManager) connect(authKey, hostname string) error {
+	if err := m.doConnect(authKey, hostname); err != nil {
+		return err
+	}
+	if m.onOnline != nil {
+		m.onOnline()
+	}
+	return nil
+}
+
+func (m *tailnetManager) doConnect(authKey, hostname string) error {
 	m.mu.Lock()
 	if m.st.State == "online" || m.st.State == "connecting" {
 		m.mu.Unlock()
 		return errors.New("tailnet đã kết nối hoặc đang kết nối")
 	}
+	hostname = cleanHostname(hostname)
+	if authKey == "" && !m.hasSavedIdentity() {
+		// without a key or a saved identity the join would wait for an
+		// interactive login until the timeout
+		m.st = tailnetState{State: "error", Hostname: hostname, Error: "Cần auth key để tham gia tailnet lần đầu: dán auth key rồi bấm Kết nối."}
+		msg := m.st.Error
+		m.mu.Unlock()
+		return errors.New(msg)
+	}
 	m.gen++
 	gen := m.gen
-	hostname = cleanHostname(hostname)
 	m.st = tailnetState{State: "connecting", Hostname: hostname}
 	if err := os.MkdirAll(m.dir, 0o700); err != nil {
 		m.st = tailnetState{State: "error", Hostname: hostname, Error: "Không tạo được thư mục tailnet: " + err.Error()}
@@ -227,13 +248,18 @@ func (m *tailnetManager) disconnect() {
 	}
 }
 
+func (m *tailnetManager) hasSavedIdentity() bool {
+	if m.dir == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(m.dir, tailnetStateFile))
+	return err == nil
+}
+
 // reconnectIfSaved rejoins in the background when an identity from an earlier
 // session is on disk; no auth key is needed then.
 func (m *tailnetManager) reconnectIfSaved() bool {
-	if m.dir == "" || m.state().State != "off" {
-		return false
-	}
-	if _, err := os.Stat(filepath.Join(m.dir, tailnetStateFile)); err != nil {
+	if m.dir == "" || m.state().State != "off" || !m.hasSavedIdentity() {
 		return false
 	}
 	host := ""
@@ -275,20 +301,34 @@ func (m *tailnetManager) forwardRelay(ports []string) (func(), error) {
 	}
 
 	var (
-		lns   []net.Listener
-		cmu   sync.Mutex
-		conns = map[net.Conn]struct{}{}
-		wg    sync.WaitGroup
+		lns    []net.Listener
+		cmu    sync.Mutex
+		conns  = map[net.Conn]struct{}{}
+		closed bool
+		wg     sync.WaitGroup
 	)
-	closeAll := func() {
-		for _, l := range lns {
-			_ = l.Close()
-		}
+	// reg tracks a connection so stop() can close it; false once stopped
+	reg := func(cs ...net.Conn) bool {
 		cmu.Lock()
+		defer cmu.Unlock()
+		if closed {
+			return false
+		}
+		for _, c := range cs {
+			conns[c] = struct{}{}
+		}
+		return true
+	}
+	closeAll := func() {
+		cmu.Lock()
+		closed = true
 		for c := range conns {
 			_ = c.Close()
 		}
 		cmu.Unlock()
+		for _, l := range lns {
+			_ = l.Close()
+		}
 		wg.Wait()
 	}
 	for _, p := range ports {
@@ -310,6 +350,10 @@ func (m *tailnetManager) forwardRelay(ports []string) (func(), error) {
 				if err != nil {
 					return
 				}
+				if !reg(c) {
+					_ = c.Close()
+					return
+				}
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
@@ -318,9 +362,11 @@ func (m *tailnetManager) forwardRelay(ports []string) (func(), error) {
 						_ = c.Close()
 						return
 					}
-					cmu.Lock()
-					conns[c], conns[local] = struct{}{}, struct{}{}
-					cmu.Unlock()
+					if !reg(local) {
+						_ = local.Close()
+						_ = c.Close()
+						return
+					}
 					pipe(c, local)
 					cmu.Lock()
 					delete(conns, c)

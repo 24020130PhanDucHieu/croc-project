@@ -47,7 +47,7 @@ func NewApp() *App {
 	tm.runs = newRunStore(runsPath())
 	tm.logger = lm
 	rm.logger = lm
-	return &App{
+	a := &App{
 		tm: tm,
 		rm: rm,
 		hm: hm,
@@ -57,6 +57,8 @@ func NewApp() *App {
 		}),
 		settings: loadSettings(),
 	}
+	a.tn.onOnline = a.syncRelayForward // a background rejoin must share a running relay too
+	return a
 }
 
 // ServiceStartup wires managers to the Wails event bus. File drops are handled
@@ -455,7 +457,12 @@ func (a *App) GetTailnetState() tailnetState {
 // transferProxy is the SOCKS5/HTTP proxy a transfer starts with now. Caller
 // must hold settingsMu.
 func (a *App) transferProxy() (socks5, httpProxy string) {
-	return proxyFor(a.settings, a.tn.routeFor(a.settings.RelayAddress))
+	// croc keeps only one relay field when the other is custom, so check both
+	route := a.tn.routeFor(a.settings.RelayAddress)
+	if route == "" {
+		route = a.tn.routeFor(a.settings.RelayAddress6)
+	}
+	return proxyFor(a.settings, route)
 }
 
 func (a *App) withTransferProxy(ctx context.Context) context.Context {

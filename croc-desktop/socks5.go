@@ -33,7 +33,8 @@ func isTailnetAddr(host string) bool {
 	return strings.HasSuffix(h, ".ts.net")
 }
 
-const socks5HandshakeTimeout = 10 * time.Second
+// handshake budget; a var so tests can shorten it
+var socks5HandshakeTimeout = 10 * time.Second
 
 // startSocks5 runs a minimal SOCKS5 server (no auth, CONNECT only) on a random
 // loopback port. Only tailnet destinations are allowed, so a transfer that is
@@ -181,6 +182,10 @@ func serveSocks5(ctx context.Context, c net.Conn, dial dialFunc, track func(net.
 	}
 	port := int(p[0])<<8 | int(p[1])
 
+	// the handshake is over: dialling a cold tailnet path may legitimately take
+	// longer than the handshake budget, and the reply below must still be sent
+	_ = c.SetDeadline(time.Time{})
+
 	if !isTailnetAddr(host) {
 		reply(socksNotAllowed)
 		return
@@ -199,7 +204,6 @@ func serveSocks5(ctx context.Context, c net.Conn, dial dialFunc, track func(net.
 	defer untrack(up)
 	defer up.Close()
 	reply(socksOK)
-	_ = c.SetDeadline(time.Time{})
 
 	pipe(c, up)
 }

@@ -43,6 +43,10 @@ describe("canConnect", () => {
     expect(canConnect("connecting", "tskey-auth-x", false)).toBe(false);
     expect(canConnect("off", "tskey-auth-x", true)).toBe(false);
   });
+  it("lets a failed join be retried without retyping the key", () => {
+    expect(canConnect("error", "", false)).toBe(true);
+    expect(canConnect("off", "", false)).toBe(false);
+  });
 });
 
 describe("preview backend", () => {

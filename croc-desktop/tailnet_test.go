@@ -317,3 +317,48 @@ func TestReconnectFromSavedDirNeedsNoKey(t *testing.T) {
 	}
 	m.disconnect()
 }
+
+func TestOnOnlineRunsAfterEveryJoin(t *testing.T) {
+	m, _, _ := newTestManager(t, newFakeNode())
+	var n int
+	m.onOnline = func() { n++ }
+	if err := m.connect(testAuthKey, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("onOnline ran %d times", n)
+	}
+	m.disconnect()
+}
+
+func TestOnOnlineRunsAfterBackgroundReconnect(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tailscaled.state"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{}, 1)
+	m := newTailnetManager(dir, func(d, h, k string) tailnetNode { return newFakeNode() }, nil)
+	m.onOnline = func() { done <- struct{}{} }
+	if !m.reconnectIfSaved() {
+		t.Fatal("expected a reconnect")
+	}
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("a background rejoin must trigger onOnline so a running relay gets shared")
+	}
+	m.disconnect()
+}
+
+func TestConnectWithoutKeyOrSavedIdentityFailsFast(t *testing.T) {
+	n := newFakeNode()
+	m, _, _ := newTestManager(t, n)
+	start := time.Now()
+	err := m.connect("", "x")
+	if err == nil || time.Since(start) > time.Second {
+		t.Fatalf("must fail at once, err=%v after %v", err, time.Since(start))
+	}
+	if st := m.state(); st.State != "error" || !strings.Contains(st.Error, "auth key") {
+		t.Fatalf("state %+v", st)
+	}
+}

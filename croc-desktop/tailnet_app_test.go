@@ -124,3 +124,20 @@ func TestTransferUsesTailnetProxyForTailnetRelay(t *testing.T) {
 		t.Fatalf("public relay must stay direct, got %q", socks)
 	}
 }
+
+func TestTransferUsesTailnetProxyForIPv6RelaySetting(t *testing.T) {
+	a, _ := newTailnetTestApp(t)
+	if err := a.TailnetConnect(testAuthKey, "x"); err != nil {
+		t.Fatal(err)
+	}
+	a.settingsMu.Lock()
+	a.settings.RelayAddress = "croc.schollz.com:9009"
+	a.settings.RelayAddress6 = "[fd7a:115c:a1e0::5]:9009"
+	a.settingsMu.Unlock()
+	a.settingsMu.Lock()
+	socks, _ := a.transferProxy()
+	a.settingsMu.Unlock()
+	if socks == "" {
+		t.Fatal("a tailnet relay set in the IPv6 field must also use the tailnet proxy")
+	}
+}

@@ -178,3 +178,32 @@ func TestSocks5StopClosesConnections(t *testing.T) {
 	}
 	stop() // idempotent
 }
+
+func TestSocks5SlowDialOutlivesHandshakeTimeout(t *testing.T) {
+	old := socks5HandshakeTimeout
+	socks5HandshakeTimeout = 150 * time.Millisecond
+	t.Cleanup(func() { socks5HandshakeTimeout = old })
+	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		time.Sleep(400 * time.Millisecond) // a cold DERP path can take seconds
+		a, b := net.Pipe()
+		go func() { defer b.Close(); _, _ = io.Copy(b, b) }()
+		return a, nil
+	}
+	addr, stop, err := startSocks5(dial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	c, code := socks5Connect(t, addr, "100.64.0.5", 9009)
+	defer c.Close()
+	if code != 0 {
+		t.Fatalf("reply code %d", code)
+	}
+	if _, err := c.Write([]byte("late")); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(c, buf); err != nil || string(buf) != "late" {
+		t.Fatalf("echo %q err %v", buf, err)
+	}
+}
