@@ -473,6 +473,12 @@ func (a *App) applyMonitorOptions(opts *croc.Options) {
 	limit := a.settings.ThrottleUpload
 	a.settingsMu.Unlock()
 	a.tm.setRateLimit(parseThrottleMbps(limit))
+	// croc keeps only one of the two relay fields when the other is custom
+	relay := opts.RelayAddress
+	if relay == "" {
+		relay = opts.RelayAddress6
+	}
+	a.tm.setRelay(relay)
 }
 
 type techniquePreset struct {

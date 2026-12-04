@@ -115,6 +115,7 @@ type transferManager struct {
 	// runs archives every finished transfer as a benchmark run
 	runs      *runStore
 	rateLimit float64 // Mbit/s upload limit of the running transfer, 0 = none
+	relay     string  // relay address of the running transfer
 }
 
 func (t *transferManager) setRateLimit(mbps float64) {
@@ -127,6 +128,19 @@ func (t *transferManager) rateMbps() float64 {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.rateLimit
+}
+
+// setRelay remembers the relay of the running transfer for its run record.
+func (t *transferManager) setRelay(addr string) {
+	t.mu.Lock()
+	t.relay = addr
+	t.mu.Unlock()
+}
+
+func (t *transferManager) relayAddr() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.relay
 }
 
 // setClient records the in-flight client and starts monitoring it.

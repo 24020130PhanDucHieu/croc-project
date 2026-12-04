@@ -41,6 +41,7 @@ type runRecord struct {
 	Technique     croc.Technique   `json:"technique"`
 	TechniqueName string           `json:"techniqueName"`
 	RateLimitMbps float64          `json:"rateLimitMbps,omitempty"` // throttle or comparison bandwidth; 0 = none
+	Relay         string           `json:"relay,omitempty"`         // relay the transfer went through
 	DurationMs    int64            `json:"durationMs"`
 	MBps          float64          `json:"mbps"`
 	RawBytes      int64            `json:"rawBytes"`

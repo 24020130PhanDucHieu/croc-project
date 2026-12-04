@@ -70,7 +70,7 @@ func (t *transferManager) recordRun(isSender bool, status, file string, size int
 		side = "send"
 	}
 	r := runRecord{StartedAt: started, Source: "truyền", Side: side, FileName: file, SizeBytes: size,
-		RateLimitMbps: rateMbps, Status: status}
+		RateLimitMbps: rateMbps, Relay: t.relayAddr(), Status: status}
 	if rep != nil {
 		r.Technique = rep.Techniques
 		r.RawBytes, r.WireBytes, r.Chunks = rep.Chunks.RawBytes, rep.Chunks.WireBytes, rep.Chunks.Count
