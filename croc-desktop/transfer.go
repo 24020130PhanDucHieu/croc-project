@@ -111,6 +111,22 @@ type transferManager struct {
 	poller     *monitorPoller
 	lastReport *monitorReport
 	traceFile  string
+
+	// runs archives every finished transfer as a benchmark run
+	runs      *runStore
+	rateLimit float64 // Mbit/s upload limit of the running transfer, 0 = none
+}
+
+func (t *transferManager) setRateLimit(mbps float64) {
+	t.mu.Lock()
+	t.rateLimit = mbps
+	t.mu.Unlock()
+}
+
+func (t *transferManager) rateMbps() float64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.rateLimit
 }
 
 // setClient records the in-flight client and starts monitoring it.
@@ -137,13 +153,13 @@ func (t *transferManager) setClient(cr *croc.Client) {
 }
 
 // stopMonitor ends monitoring of the finished transfer and keeps its report.
-func (t *transferManager) stopMonitor() {
+func (t *transferManager) stopMonitor() *monitorReport {
 	t.mu.Lock()
 	p, cr, trace := t.poller, t.client, t.traceFile
 	t.poller = nil
 	t.mu.Unlock()
 	if p == nil {
-		return
+		return nil
 	}
 	rep := p.finish()
 	if cr != nil {
@@ -153,6 +169,7 @@ func (t *transferManager) stopMonitor() {
 	t.mu.Lock()
 	t.lastReport = &rep
 	t.mu.Unlock()
+	return &rep
 }
 
 func (t *transferManager) setTraceFile(path string) {
@@ -299,7 +316,7 @@ func (t *transferManager) reset() {
 // finish reports the end of a transfer to the frontend and records it in the
 // transfer history.
 func (t *transferManager) finish(err error) {
-	t.stopMonitor() // final snapshot before the done/error events
+	runRep := t.stopMonitor() // final snapshot before the done/error events
 	t.mu.Lock()
 	accept := t.lastAccept
 	text := t.receivedText
@@ -365,6 +382,27 @@ func (t *transferManager) finish(err error) {
 			sendFiles, sendTotalFiles, sendTotalSize, sendText)
 		item.Compression = summary
 		history.add(item)
+	}
+
+	{ // archive the run: measurements only, base file name only
+		var first string
+		var total int
+		var size int64
+		switch {
+		case isSender && sendText == "":
+			if len(sendFiles) > 0 {
+				first = sendFiles[0].Name
+			}
+			total, size = sendTotalFiles, sendTotalSize
+		case !isSender && accept != nil && !payload.IsText:
+			if len(accept.Files) > 0 {
+				first = filepath.Join(accept.Files[0].Folder, accept.Files[0].Name)
+			}
+			total, size = len(accept.Files), accept.TotalSize
+		}
+		isText := sendText != "" || payload.IsText
+		t.recordRun(isSender, status, runFileLabel(first, total, isText), size, time.Now(), runRep, summary,
+			techniquePresetList(), t.rateMbps())
 	}
 
 	switch status {

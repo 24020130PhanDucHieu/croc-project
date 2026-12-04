@@ -37,6 +37,7 @@ func NewApp() *App {
 	lm := newLogManager(logPath())
 	rm := newRelayManager()
 	tm.history = hm
+	tm.runs = newRunStore(runsPath())
 	tm.logger = lm
 	rm.logger = lm
 	return &App{

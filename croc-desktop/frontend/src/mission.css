@@ -1465,3 +1465,143 @@ button.chip.chip-on {
   font-size: var(--text-sm);
   user-select: text;
 }
+
+/* ---------- saved runs ---------- */
+.runs-table {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.runs-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.runs-table td.l,
+.runs-table th.l {
+  text-align: left;
+}
+
+.runs-file {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runs-note {
+  width: 9rem;
+  background: transparent;
+  border: none;
+  border-bottom: var(--border-hairline) dashed var(--color-rule-2);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.runs-note:focus {
+  outline: none;
+  border-bottom-color: var(--color-accent);
+}
+
+.runs-live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-accent);
+}
+
+.view-subtitle {
+  margin: var(--space-md) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  color: var(--color-ink);
+}
+
+.run-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--space-lg);
+}
+
+.runbars {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.runbar {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) 1fr auto;
+  gap: var(--space-xs);
+  align-items: center;
+  font-size: var(--text-xs);
+}
+
+.runbar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink-2);
+}
+
+.runbar-track {
+  display: block;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--color-bg) 60%, var(--color-paper));
+  overflow: hidden;
+}
+
+.runbar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.runbar-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.runbar-val {
+  font-family: var(--font-mono);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.run-speed {
+  display: block;
+  width: 100%;
+  height: 200px;
+}
+
+.runmix {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) 1fr;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .run-charts {
+    grid-template-columns: 1fr;
+  }
+
+  .runbar {
+    grid-template-columns: 1fr auto;
+  }
+
+  .runbar-label {
+    grid-column: 1 / -1;
+  }
+}
+
+.runmix .runbar-label {
+  font-size: var(--text-xs);
+}

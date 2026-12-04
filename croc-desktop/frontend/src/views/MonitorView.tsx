@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
-import { App as Backend, AppStrict, Settings } from "../api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { App as Backend, AppStrict, RunRecord, Settings, onEvent } from "../api";
 import { MonitorState } from "../monitor";
+import { pickForCharts } from "../runs";
+import RunsPanel from "../components/runs/RunsPanel";
+import RunCharts from "../components/runs/RunCharts";
+import RunsExportBar from "../components/runs/RunsExportBar";
 import { useT } from "../i18n";
 import {
   ConnectionsPanel,
@@ -136,10 +140,78 @@ export default function MonitorView({
 }) {
   const t = useT();
   const has = m.chunks.length > 0 || m.stages.length > 0;
+  const [runs, setRuns] = useState<RunRecord[]>([]);
+  const [pickedIds, setSelected] = useState<Set<string>>(new Set());
+  // ids of runs that were deleted or cleared no longer count as selected
+  const selected = useMemo(() => {
+    const have = new Set(runs.map((r) => r.id));
+    return new Set([...pickedIds].filter((id) => have.has(id)));
+  }, [pickedIds, runs]);
+  const reloadSeq = useRef(0);
+  const reload = useCallback(() => {
+    const mine = ++reloadSeq.current; // a slower, older response must not overwrite a newer one
+    Backend.ListRuns()
+      .then((r) => mine === reloadSeq.current && setRuns(r ?? []))
+      .catch(() => mine === reloadSeq.current && setRuns([]));
+  }, []);
+  useEffect(() => {
+    reload();
+    // a run is saved when a transfer or comparison ends
+    const offs = [
+      onEvent("transfer:done", reload),
+      onEvent("transfer:error", reload),
+      onEvent<string>("transfer:state", (st) => st === "cancelled" && reload()),
+      onEvent("compare:done", reload),
+      onEvent("compare:error", reload),
+    ];
+    return () => offs.forEach((off) => off());
+  }, [reload]);
+  // monitor's final snapshot arrives just before the run is saved
+  useEffect(() => {
+    if (m.final) {
+      const id = setTimeout(reload, 400);
+      return () => clearTimeout(id);
+    }
+  }, [m.final, reload]);
+  const chartRuns = useMemo(() => pickForCharts(runs, selected, 8), [runs, selected]);
+
   return (
     <div className="view view-wide">
       <h2 className="view-title">{t("mon.title")}</h2>
-      <p className="view-lead">{t("mon.lead")}</p>
+      <p className="view-lead">{t("runs.lead")}</p>
+      <div className="dash">
+        <Section id="runs" n={1} title={t("runs.title")} sub={t("runs.sub")}>
+          <RunsPanel
+            runs={runs}
+            selected={selected}
+            onSelect={setSelected}
+            onChanged={reload}
+            live={m}
+          />
+        </Section>
+        <Section
+          id="charts"
+          n={2}
+          title={t("runs.charts")}
+          sub={
+            selected.size > 0 ? t("runs.chartsSel", { n: selected.size }) : t("runs.chartsLatest")
+          }
+        >
+          <RunCharts runs={chartRuns} allRuns={runs} />
+        </Section>
+        <Section id="export-runs" n={3} title={t("runs.export.title")} sub={t("runs.export.sub")}>
+          <RunsExportBar
+            selected={selected}
+            total={runs.length}
+            onCleared={() => {
+              setSelected(new Set());
+              reload();
+            }}
+          />
+        </Section>
+      </div>
+
+      <h3 className="view-subtitle">{t("runs.current")}</h3>
       <div className="mon-head">
         {has ? (
           <>
@@ -151,28 +223,25 @@ export default function MonitorView({
             <span className="badge">
               {m.lastChunkSeq} {t("mon.chunks").toLowerCase()}
             </span>
-            <span className="badge">
-              {m.decisions.length} {t("mon.decisionsWord")}
-            </span>
           </>
         ) : (
           <p className="hint">{t("mon.empty")}</p>
         )}
       </div>
       <div className="dash">
-        <Section id="timeline" n={1} title={t("mon.p1")} sub={t("mon.p1sub")}>
+        <Section id="timeline" n={4} title={t("mon.p1")} sub={t("mon.p1sub")}>
           <ProtocolTimeline m={m} />
         </Section>
-        <Section id="conns" n={2} title={t("mon.p2")} sub={t("mon.p2sub")} span={6}>
+        <Section id="conns" n={5} title={t("mon.p2")} sub={t("mon.p2sub")} span={6}>
           <ConnectionsPanel m={m} />
         </Section>
         <Section id="security" n={6} title={t("mon.p6")} sub={t("mon.p6sub")} span={6}>
           <SecurityPanel m={m} />
         </Section>
-        <Section id="live" n={3} title={t("mon.liveTitle")} sub={t("mon.liveSub")}>
+        <Section id="live" n={7} title={t("mon.liveTitle")} sub={t("mon.liveSub")}>
           <LiveSummary m={m} go={go} />
         </Section>
-        <Section id="export" n={7} title={t("mon.p7")} sub={t("mon.p7sub")}>
+        <Section id="export" n={8} title={t("mon.p7")} sub={t("mon.p7sub")}>
           <ExportPanel hasData={has} />
         </Section>
       </div>

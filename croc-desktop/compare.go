@@ -158,6 +158,7 @@ func (a *App) RunCompare(paths []string, kind string, rateMbps float64, sizeMB i
 	a.logInfo("bench", "compare: %d preset(s), %.0f Mbps", len(presets), rateMbps)
 	go func() {
 		res, err := runCompare(ctx, src, presets, rateMbps, a.tm.emitEvent)
+		a.saveCompareRuns(res, src, rateMbps) // partial results are kept too
 		cancelled := ctx.Err() != nil
 		cancel()
 		a.bench.mu.Lock()

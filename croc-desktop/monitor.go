@@ -82,6 +82,54 @@ type monitorReport struct {
 	Chunks     chunkStats            `json:"chunks"`
 	TraceFile  string                `json:"traceFile,omitempty"`
 	Techniques croc.Technique        `json:"techniques"`
+	Series     []seriesPoint         `json:"series,omitempty"`
+}
+
+// maxSeriesPoints caps a run's speed series (one point per poll, thinned).
+const maxSeriesPoints = 240
+
+// appendSeries adds a point; past the cap every second point is dropped so
+// the series keeps both ends and its shape.
+func appendSeries(s []seriesPoint, p seriesPoint) []seriesPoint {
+	s = append(s, p)
+	if len(s) <= maxSeriesPoints {
+		return s
+	}
+	out := s[:0:0]
+	for i, q := range s {
+		if i%2 == 0 || i == len(s)-1 {
+			out = append(out, q)
+		}
+	}
+	return out
+}
+
+// addSeriesPoint records the speed since the previous poll, with time
+// measured from when data started to flow (not from connection time), so runs
+// line up on one axis. A stall shows as zero speed. Caller holds p.mu.
+func (p *monitorPoller) addSeriesPoint(final bool) {
+	now := time.Now()
+	raw, wire := p.report.Chunks.RawBytes, p.report.Chunks.WireBytes
+	if !p.seriesOn {
+		if raw == 0 { // still connecting or waiting for the peer: the origin keeps moving
+			p.lastPollAt, p.dataStart = now, now
+			return
+		}
+		p.seriesOn = true
+		if p.dataStart.IsZero() {
+			p.dataStart = p.start
+		}
+	}
+	dt := now.Sub(p.lastPollAt).Seconds()
+	grew := raw > p.lastRaw
+	if dt > 0 && (grew || !final) { // the closing poll adds nothing unless data arrived
+		pt := seriesPoint{T: now.Sub(p.dataStart).Milliseconds()}
+		if grew {
+			pt.Eff, pt.Wire = float64(raw-p.lastRaw)/dt, float64(wire-p.lastWire)/dt
+		}
+		p.report.Series = appendSeries(p.report.Series, pt)
+	}
+	p.lastPollAt, p.lastRaw, p.lastWire = now, raw, wire
 }
 
 // monitorPoller polls a client's monitor and forwards snapshots.
@@ -99,6 +147,11 @@ type monitorPoller struct {
 	report       monitorReport
 	finished     bool
 	pending      *compress.Decision // entropy event whose log line waits for its final count
+	lastPollAt   time.Time
+	lastRaw      int64
+	lastWire     int64
+	dataStart    time.Time // the series time origin: when data started to flow
+	seriesOn     bool
 }
 
 func startMonitorPoller(snap func(int64, int64) croc.MonitorSnapshot, emit func(string, interface{}),
@@ -106,6 +159,7 @@ func startMonitorPoller(snap func(int64, int64) croc.MonitorSnapshot, emit func(
 	p := &monitorPoller{snap: snap, emit: emit, logLine: logLine, start: time.Now(),
 		stop: make(chan struct{}), done: make(chan struct{})}
 	p.report.StartedAt = p.start
+	p.lastPollAt = p.start // the first speed point is measured from the start
 	go func() {
 		defer close(p.done)
 		t := time.NewTicker(interval)
@@ -136,6 +190,7 @@ func (p *monitorPoller) poll(final bool) {
 		}
 	}
 	p.report.Chunks.Missed += s.DroppedChunks // chunks that left the ring before this poll
+	p.addSeriesPoint(final)
 	if s.LastChunkSeq > p.lastChunk {
 		p.lastChunk = s.LastChunkSeq
 	}
@@ -221,6 +276,7 @@ func (p *monitorPoller) current(ended bool) monitorReport {
 	for k, v := range p.report.Features {
 		r.Features[k] = v
 	}
+	r.Series = append([]seriesPoint(nil), p.report.Series...)
 	r.Stages = append([]croc.Stage(nil), p.report.Stages...)
 	r.Conns = append([]croc.ConnStats(nil), p.report.Conns...)
 	if ended && r.EndedAt.IsZero() {
@@ -413,6 +469,10 @@ func (a *App) applyMonitorOptions(opts *croc.Options) {
 	}
 	opts.TraceFile = path
 	a.tm.setTraceFile(path)
+	a.settingsMu.Lock()
+	limit := a.settings.ThrottleUpload
+	a.settingsMu.Unlock()
+	a.tm.setRateLimit(parseThrottleMbps(limit))
 }
 
 type techniquePreset struct {
@@ -423,7 +483,9 @@ type techniquePreset struct {
 }
 
 // GetTechniquePresets returns the ready-made technique selections.
-func (a *App) GetTechniquePresets() []techniquePreset {
+func (a *App) GetTechniquePresets() []techniquePreset { return techniquePresetList() }
+
+func techniquePresetList() []techniquePreset {
 	opt := croc.DefaultTechnique()
 	orig := croc.Technique{} // everything off: croc's own whole-file compression
 	s2 := opt

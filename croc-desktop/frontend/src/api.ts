@@ -47,6 +47,15 @@ type WailsApp = {
     presetIds: string[]
   ): Promise<void>;
   GetLanAddresses(): Promise<string[]>;
+  ListRuns(): Promise<RunRecord[]>;
+  GetRun(id: string): Promise<RunRecord>;
+  DeleteRun(id: string): Promise<void>;
+  ClearRuns(): Promise<void>;
+  SetRunNote(id: string, note: string): Promise<void>;
+  ExportRunsCSV(ids: string[]): Promise<string>;
+  ExportRunsJSON(ids: string[]): Promise<string>;
+  ExportRunsReport(ids: string[]): Promise<string>;
+  OpenExportFolder(): Promise<void>;
   GetMonitorReport(): Promise<MonitorReport | null>;
   ExportMonitorReport(): Promise<string>;
   ExportLogs(): Promise<string>;
@@ -136,6 +145,98 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
   previewStub.PathsIsDir = () => Promise.resolve([]);
   previewStub.GetLanAddresses = () => Promise.resolve(["192.168.1.20"]);
   previewStub.RunCompare = () => Promise.resolve();
+  {
+    const T = (adaptive: boolean) => ({
+      adaptive,
+      entropySkip: adaptive,
+      backoff: adaptive,
+      zstdBest: adaptive,
+      pipeline: false,
+    });
+    const mk = (
+      id: string,
+      min: number,
+      name: string,
+      file: string,
+      ms: number,
+      wire: number,
+      mix?: Record<string, number>,
+      over: Partial<RunRecord> = {}
+    ): RunRecord => ({
+      id,
+      startedAt: new Date(Date.now() - min * 60000).toISOString(),
+      source: "truyền",
+      side: "send",
+      fileName: file,
+      sizeBytes: 52.4e6,
+      technique: T(name !== "croc gốc"),
+      techniqueName: name,
+      durationMs: ms,
+      mbps: ((52.4e6 / ms) * 1000) / 1e6,
+      rawBytes: 52.4e6,
+      wireBytes: wire,
+      savedPct: (1 - wire / 52.4e6) * 100,
+      codecMix: mix ?? null,
+      chunks: 1600,
+      hashOk: true,
+      status: "completed",
+      ...over,
+    });
+    const demo: RunRecord[] = [
+      mk("r6", 3, "Tối ưu (mặc định)", "test-log-50mb.log", 24500, 16.5e6, {
+        s2: 28e6,
+        zstd: 12e6,
+        "zstd-best": 9e6,
+        huffman: 3.4e6,
+      }),
+      mk("r5", 9, "croc gốc", "test-log-50mb.log", 41600, 34e6),
+      mk("r4", 15, "Tối ưu (mặc định)", "test-log-50mb.log", 25800, 16.9e6, {
+        s2: 30e6,
+        zstd: 13e6,
+        "zstd-best": 9.4e6,
+      }),
+      mk("r3", 24, "croc gốc", "test-log-50mb.log", 40100, 34e6),
+      mk(
+        "r2",
+        31,
+        "Tối ưu (mặc định)",
+        "test-xen-ke-48mb.bin",
+        33000,
+        31e6,
+        { s2: 14e6, stored: 25e6, zstd: 13e6 },
+        { sizeBytes: 50.3e6 }
+      ),
+      mk(
+        "r1",
+        44,
+        "Tối ưu (mặc định)",
+        "test-800mb.zip",
+        600000,
+        839e6,
+        { stored: 839e6 },
+        { sizeBytes: 839e6, status: "cancelled", durationMs: 0, mbps: 0, wireBytes: 0, savedPct: 0 }
+      ),
+    ];
+    previewStub.ListRuns = () => Promise.resolve(demo.map((r) => ({ ...r })));
+    previewStub.GetRun = (id: string) => {
+      const r = demo.find((x) => x.id === id) ?? demo[0];
+      const n = 40;
+      const series = Array.from({ length: n }, (_, i) => ({
+        t: (i * r.durationMs) / n,
+        eff: r.mbps * 1e6 * (0.85 + 0.3 * Math.sin(i / 4 + r.id.length)),
+        wire: (r.wireBytes / Math.max(1, r.durationMs / 1000)) * (0.9 + 0.2 * Math.cos(i / 5)),
+      }));
+      return Promise.resolve({ ...r, series });
+    };
+    previewStub.SetRunNote = () => Promise.resolve();
+    previewStub.DeleteRun = () => Promise.resolve();
+    previewStub.ClearRuns = () => Promise.resolve();
+    previewStub.OpenExportFolder = () => Promise.resolve();
+    previewStub.ExportRunsReport = () =>
+      Promise.resolve("Downloads/croc-runs-20261204-210000.html");
+    previewStub.ExportRunsCSV = () => Promise.resolve("Downloads/croc-runs-20261204-210000.csv");
+    previewStub.ExportRunsJSON = () => Promise.resolve("Downloads/croc-runs-20261204-210000.json");
+  }
   previewStub.StartSendWith = () => Promise.resolve("7-preview-code-demo");
   previewStub.GetLastTechnique = () =>
     Promise.resolve({
@@ -668,4 +769,36 @@ export interface ProtocolFacts {
   codecs: string[];
   features: string[];
   maxLinkRate: number;
+}
+
+/** one speed sample of a saved run */
+export interface SeriesPoint {
+  t: number; // ms since the data started
+  eff: number; // file bytes per second
+  wire: number; // bytes on the wire per second
+}
+
+/** one saved benchmark run (Go runRecord); series only from GetRun */
+export interface RunRecord {
+  id: string;
+  startedAt: string;
+  source: string; // truyền | so sánh
+  side: "send" | "receive";
+  fileName: string;
+  sizeBytes: number;
+  technique: Technique;
+  techniqueName: string;
+  rateLimitMbps?: number;
+  durationMs: number;
+  mbps: number;
+  rawBytes: number;
+  wireBytes: number;
+  savedPct: number;
+  codecMix?: Record<string, number> | null;
+  series?: SeriesPoint[] | null;
+  decisions?: Record<string, number> | null;
+  chunks: number;
+  hashOk?: boolean | null;
+  note?: string;
+  status: "completed" | "cancelled" | "error";
 }

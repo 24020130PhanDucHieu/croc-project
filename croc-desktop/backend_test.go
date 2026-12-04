@@ -129,6 +129,7 @@ func newTestAppWithLocal(disableLocal bool) (*App, *eventLog) {
 	hm := newHistoryManager("")
 	a.hm = hm
 	a.tm.history = hm
+	a.tm.runs = newRunStore("")
 	lm := newLogManager("")
 	a.lm = lm
 	a.tm.logger = lm

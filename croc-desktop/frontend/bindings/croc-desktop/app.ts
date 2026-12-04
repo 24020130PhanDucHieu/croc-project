@@ -44,6 +44,10 @@ export function ClearLogs(): $CancellablePromise<void> {
     return $Call.ByID(1566804265);
 }
 
+export function ClearRuns(): $CancellablePromise<void> {
+    return $Call.ByID(4251599240);
+}
+
 /**
  * DecodeCodeFromBase64 decodes a base64-encoded image (e.g. a pasted
  * clipboard screenshot) and returns the text of the QR code in it.
@@ -61,6 +65,10 @@ export function DecodeCodeFromFile(path: string): $CancellablePromise<string> {
     return $Call.ByID(1891733924, path);
 }
 
+export function DeleteRun(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1761017795, id);
+}
+
 /**
  * ExportLogs writes the in-app log as text to the download folder.
  */
@@ -74,6 +82,18 @@ export function ExportLogs(): $CancellablePromise<string> {
  */
 export function ExportMonitorReport(): $CancellablePromise<string> {
     return $Call.ByID(1176161253);
+}
+
+export function ExportRunsCSV(ids: string[]): $CancellablePromise<string> {
+    return $Call.ByID(1556742823, ids);
+}
+
+export function ExportRunsJSON(ids: string[]): $CancellablePromise<string> {
+    return $Call.ByID(3200603147, ids);
+}
+
+export function ExportRunsReport(ids: string[]): $CancellablePromise<string> {
+    return $Call.ByID(1416340435, ids);
 }
 
 /**
@@ -185,9 +205,18 @@ export function GetRelayState(): $CancellablePromise<$models.relayState> {
     });
 }
 
+/**
+ * GetRun returns one run with its speed series.
+ */
+export function GetRun(id: string): $CancellablePromise<$models.runRecord | null> {
+    return $Call.ByID(3250593096, id).then(($result: any) => {
+        return $$createType14($result);
+    });
+}
+
 export function GetSettings(): $CancellablePromise<$models.Settings> {
     return $Call.ByID(2554697378).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType15($result);
     });
 }
 
@@ -196,7 +225,7 @@ export function GetSettings(): $CancellablePromise<$models.Settings> {
  */
 export function GetTechniquePresets(): $CancellablePromise<$models.techniquePreset[]> {
     return $Call.ByID(3422255337).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType17($result);
     });
 }
 
@@ -209,11 +238,27 @@ export function IsTransferRunning(): $CancellablePromise<boolean> {
 }
 
 /**
+ * ListRuns returns the saved runs, newest first (without their series).
+ */
+export function ListRuns(): $CancellablePromise<$models.runRecord[]> {
+    return $Call.ByID(288654559).then(($result: any) => {
+        return $$createType18($result);
+    });
+}
+
+/**
  * NormalizeCode exposes normalizeCodeInput to the frontend so pasted receive
  * instructions "just work".
  */
 export function NormalizeCode(input: string): $CancellablePromise<string> {
     return $Call.ByID(3243208913, input);
+}
+
+/**
+ * OpenExportFolder opens the folder exports are written to.
+ */
+export function OpenExportFolder(): $CancellablePromise<void> {
+    return $Call.ByID(478862707);
 }
 
 /**
@@ -275,6 +320,10 @@ export function SaveSettings(s: $models.Settings): $CancellablePromise<void> {
     return $Call.ByID(1949631069, s);
 }
 
+export function SetRunNote(id: string, note: string): $CancellablePromise<void> {
+    return $Call.ByID(3132934696, id, note);
+}
+
 /**
  * StartReceive connects with the given code phrase and receives into outDir.
  * Progress and prompts arrive as events.
@@ -329,6 +378,9 @@ const $$createType9 = $Create.Nullable($$createType8);
 const $$createType10 = $models.protocolFacts.createFrom;
 const $$createType11 = $models.recordedBenchmarks.createFrom;
 const $$createType12 = $models.relayState.createFrom;
-const $$createType13 = $models.Settings.createFrom;
-const $$createType14 = $models.techniquePreset.createFrom;
-const $$createType15 = $Create.Array($$createType14);
+const $$createType13 = $models.runRecord.createFrom;
+const $$createType14 = $Create.Nullable($$createType13);
+const $$createType15 = $models.Settings.createFrom;
+const $$createType16 = $models.techniquePreset.createFrom;
+const $$createType17 = $Create.Array($$createType16);
+const $$createType18 = $Create.Array($$createType13);

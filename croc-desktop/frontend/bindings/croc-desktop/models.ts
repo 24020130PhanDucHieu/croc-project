@@ -508,6 +508,7 @@ export class monitorReport {
     "chunks": chunkStats;
     "traceFile"?: string;
     "techniques": croc$0.Technique;
+    "series"?: seriesPoint[];
 
     /** Creates a new monitorReport instance. */
     constructor($$source: Partial<monitorReport> = {}) {
@@ -554,6 +555,7 @@ export class monitorReport {
         const $$createField8_0 = $$createType20;
         const $$createField9_0 = $$createType21;
         const $$createField11_0 = $$createType2;
+        const $$createField12_0 = $$createType23;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("stages" in $$parsedSource) {
             $$parsedSource["stages"] = $$createField3_0($$parsedSource["stages"]);
@@ -578,6 +580,9 @@ export class monitorReport {
         }
         if ("techniques" in $$parsedSource) {
             $$parsedSource["techniques"] = $$createField11_0($$parsedSource["techniques"]);
+        }
+        if ("series" in $$parsedSource) {
+            $$parsedSource["series"] = $$createField12_0($$parsedSource["series"]);
         }
         return new monitorReport($$parsedSource as Partial<monitorReport>);
     }
@@ -687,9 +692,9 @@ export class recordedBenchmarks {
      * Creates a new recordedBenchmarks instance from a string or object.
      */
     static createFrom($$source: any = {}): recordedBenchmarks {
-        const $$createField0_0 = $$createType23;
-        const $$createField1_0 = $$createType25;
-        const $$createField2_0 = $$createType27;
+        const $$createField0_0 = $$createType25;
+        const $$createField1_0 = $$createType27;
+        const $$createField2_0 = $$createType29;
         const $$createField3_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("final" in $$parsedSource) {
@@ -878,6 +883,173 @@ export class relayState {
     }
 }
 
+/**
+ * runRecord is one saved benchmark run: a transfer (either side) or one
+ * preset of an in-app comparison. It holds measurements only, never file
+ * contents, and the file's base name only (no local path).
+ */
+export class runRecord {
+    "id": string;
+    "startedAt": string;
+
+    /**
+     * truyền | so sánh
+     */
+    "source": string;
+
+    /**
+     * send | receive
+     */
+    "side": string;
+    "fileName": string;
+    "sizeBytes": number;
+    "technique": croc$0.Technique;
+    "techniqueName": string;
+
+    /**
+     * throttle or comparison bandwidth; 0 = none
+     */
+    "rateLimitMbps"?: number;
+    "durationMs": number;
+    "mbps": number;
+    "rawBytes": number;
+    "wireBytes": number;
+    "savedPct": number;
+    "codecMix"?: { [_ in string]?: number };
+    "series"?: seriesPoint[];
+
+    /**
+     * count per decision kind
+     */
+    "decisions"?: { [_ in string]?: number };
+    "chunks": number;
+    "hashOk"?: boolean | null;
+    "note"?: string;
+
+    /**
+     * completed | cancelled | error
+     */
+    "status": string;
+
+    /** Creates a new runRecord instance. */
+    constructor($$source: Partial<runRecord> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("startedAt" in $$source)) {
+            this["startedAt"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("source" in $$source)) {
+            this["source"] = "";
+        }
+        if (!("side" in $$source)) {
+            this["side"] = "";
+        }
+        if (!("fileName" in $$source)) {
+            this["fileName"] = "";
+        }
+        if (!("sizeBytes" in $$source)) {
+            this["sizeBytes"] = 0;
+        }
+        if (!("technique" in $$source)) {
+            this["technique"] = (new croc$0.Technique());
+        }
+        if (!("techniqueName" in $$source)) {
+            this["techniqueName"] = "";
+        }
+        if (!("durationMs" in $$source)) {
+            this["durationMs"] = 0;
+        }
+        if (!("mbps" in $$source)) {
+            this["mbps"] = 0;
+        }
+        if (!("rawBytes" in $$source)) {
+            this["rawBytes"] = 0;
+        }
+        if (!("wireBytes" in $$source)) {
+            this["wireBytes"] = 0;
+        }
+        if (!("savedPct" in $$source)) {
+            this["savedPct"] = 0;
+        }
+        if (!("chunks" in $$source)) {
+            this["chunks"] = 0;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new runRecord instance from a string or object.
+     */
+    static createFrom($$source: any = {}): runRecord {
+        const $$createField6_0 = $$createType2;
+        const $$createField14_0 = $$createType4;
+        const $$createField15_0 = $$createType23;
+        const $$createField16_0 = $$createType30;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("technique" in $$parsedSource) {
+            $$parsedSource["technique"] = $$createField6_0($$parsedSource["technique"]);
+        }
+        if ("codecMix" in $$parsedSource) {
+            $$parsedSource["codecMix"] = $$createField14_0($$parsedSource["codecMix"]);
+        }
+        if ("series" in $$parsedSource) {
+            $$parsedSource["series"] = $$createField15_0($$parsedSource["series"]);
+        }
+        if ("decisions" in $$parsedSource) {
+            $$parsedSource["decisions"] = $$createField16_0($$parsedSource["decisions"]);
+        }
+        return new runRecord($$parsedSource as Partial<runRecord>);
+    }
+}
+
+/**
+ * seriesPoint is the transfer speed at one moment (one per monitor poll).
+ */
+export class seriesPoint {
+    /**
+     * ms since the transfer's data started
+     */
+    "t": number;
+
+    /**
+     * file bytes delivered per second
+     */
+    "eff": number;
+
+    /**
+     * bytes on the wire per second
+     */
+    "wire": number;
+
+    /** Creates a new seriesPoint instance. */
+    constructor($$source: Partial<seriesPoint> = {}) {
+        if (!("t" in $$source)) {
+            this["t"] = 0;
+        }
+        if (!("eff" in $$source)) {
+            this["eff"] = 0;
+        }
+        if (!("wire" in $$source)) {
+            this["wire"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new seriesPoint instance from a string or object.
+     */
+    static createFrom($$source: any = {}): seriesPoint {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new seriesPoint($$parsedSource as Partial<seriesPoint>);
+    }
+}
+
 export class techniquePreset {
     "id": string;
     "name": string;
@@ -938,9 +1110,12 @@ const $$createType18 = $Create.Nullable($$createType17);
 const $$createType19 = croc$0.SecurityInfo.createFrom;
 const $$createType20 = $Create.Map($Create.Any, $Create.Any);
 const $$createType21 = chunkStats.createFrom;
-const $$createType22 = recordedFinalRow.createFrom;
+const $$createType22 = seriesPoint.createFrom;
 const $$createType23 = $Create.Array($$createType22);
-const $$createType24 = recordedLitRow.createFrom;
+const $$createType24 = recordedFinalRow.createFrom;
 const $$createType25 = $Create.Array($$createType24);
-const $$createType26 = recordedRelayRow.createFrom;
+const $$createType26 = recordedLitRow.createFrom;
 const $$createType27 = $Create.Array($$createType26);
+const $$createType28 = recordedRelayRow.createFrom;
+const $$createType29 = $Create.Array($$createType28);
+const $$createType30 = $Create.Map($Create.Any, $Create.Any);
