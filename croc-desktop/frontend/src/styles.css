@@ -1208,6 +1208,22 @@ input[type="checkbox"] {
   overflow-y: auto;
 }
 
+.empty-state {
+  border: var(--border-hairline) dashed var(--color-rule-2);
+  border-radius: var(--radius-card);
+  padding: var(--space-xl) var(--space-md);
+  text-align: center;
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+.empty-title {
+  color: var(--color-ink-2);
+  margin-bottom: var(--space-3xs);
+}
+
 .log-row {
   display: flex;
   align-items: baseline;

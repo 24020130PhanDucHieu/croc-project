@@ -224,6 +224,7 @@
   "logs.all": "All",
   "logs.clear": "Clear logs",
   "logs.empty": "No log entries yet.",
+  "logs.emptyHint": "Connections, transfers and errors show up here as they happen.",
   "logs.error": "Error",
   "logs.infoPlus": "Info+",
   "logs.nothingAtLevel": "Nothing at this level.",

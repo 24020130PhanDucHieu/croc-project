@@ -60,14 +60,19 @@ export default function LogsView() {
             ))}
           </div>
           {entries.length > 0 && (
-            <button className="btn btn-ghost btn-sm" onClick={clear}>
-              Clear logs
+            <button className="btn btn-ghost btn-danger btn-sm" onClick={clear}>
+              {t("logs.clear")}
             </button>
           )}
         </div>
       </div>
       {shown.length === 0 ? (
-        <p className="hint">{entries.length === 0 ? t("logs.empty") : t("logs.nothingAtLevel")}</p>
+        <div className="empty-state">
+          <p className="empty-title">
+            {entries.length === 0 ? t("logs.empty") : t("logs.nothingAtLevel")}
+          </p>
+          {entries.length === 0 && <p className="hint">{t("logs.emptyHint")}</p>}
+        </div>
       ) : (
         <div className="logs-list" ref={listRef}>
           {shown.map((e) => (

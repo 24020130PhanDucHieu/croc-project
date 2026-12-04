@@ -224,6 +224,7 @@
   "logs.all": "Tất cả",
   "logs.clear": "Xóa nhật ký",
   "logs.empty": "Chưa có mục nhật ký nào.",
+  "logs.emptyHint": "Kết nối, truyền file và lỗi sẽ hiện ở đây ngay khi chúng xảy ra.",
   "logs.error": "Lỗi",
   "logs.infoPlus": "Thông tin+",
   "logs.nothingAtLevel": "Không có gì ở mức này.",
