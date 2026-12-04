@@ -1,0 +1,496 @@
+{
+  "side": "send",
+  "startedAt": "2026-12-03T18:02:26.7141784+07:00",
+  "endedAt": "2026-12-03T18:02:26.779823+07:00",
+  "stages": [
+    {
+      "name": "waiting",
+      "atNanos": 1796295746714178400
+    },
+    {
+      "name": "pake",
+      "atNanos": 1796295746731155200
+    },
+    {
+      "name": "key-confirm",
+      "atNanos": 1796295746731746100
+    },
+    {
+      "name": "recipient-ready",
+      "atNanos": 1796295746759635100
+    },
+    {
+      "name": "transferring",
+      "atNanos": 1796295746759635100
+    },
+    {
+      "name": "closing",
+      "atNanos": 1796295746776433000
+    },
+    {
+      "name": "finished",
+      "atNanos": 1796295746779266000
+    }
+  ],
+  "conns": [
+    {
+      "index": 0,
+      "bytes": 2152677,
+      "chunks": 70,
+      "sendNanos": 3227000,
+      "lastNanos": 1796295746772880600
+    },
+    {
+      "index": 1,
+      "bytes": 1700370,
+      "chunks": 57,
+      "sendNanos": 2962000,
+      "lastNanos": 1796295746772880600
+    },
+    {
+      "index": 2,
+      "bytes": 1988548,
+      "chunks": 65,
+      "sendNanos": 3617000,
+      "lastNanos": 1796295746772880600
+    },
+    {
+      "index": 3,
+      "bytes": 0,
+      "chunks": 0,
+      "sendNanos": 0,
+      "lastNanos": 0
+    }
+  ],
+  "decisions": [
+    {
+      "seq": 1,
+      "chunk": 4,
+      "kind": "measure",
+      "to": "zstd",
+      "costs": {
+        "s2": 5.689211535466077e-9
+      },
+      "storedCost": 6.1033531677755325e-9,
+      "link": 163844361.0439909,
+      "probeMult": 1
+    },
+    {
+      "seq": 2,
+      "chunk": 7,
+      "kind": "measure",
+      "to": "huffman",
+      "costs": {
+        "s2": 6.101088952279356e-9,
+        "zstd": 3.047621771138883e-8
+      },
+      "storedCost": 6.971326763671529e-9,
+      "link": 143444717.7560414,
+      "probeMult": 1
+    },
+    {
+      "seq": 3,
+      "chunk": 10,
+      "kind": "measure",
+      "to": "zstd-best",
+      "costs": {
+        "huffman": 6.284022901378693e-9,
+        "s2": 5.55122681738971e-9,
+        "zstd": 3.06125552731621e-8
+      },
+      "storedCost": 5.8125698253575756e-9,
+      "link": 172040944.03089297,
+      "probeMult": 1
+    },
+    {
+      "seq": 4,
+      "chunk": 11,
+      "kind": "link",
+      "storedCost": 8.045530966547245e-9,
+      "link": 124292604.69668566,
+      "prevLink": 172799552.07166854
+    },
+    {
+      "seq": 5,
+      "chunk": 13,
+      "kind": "switch",
+      "to": "s2",
+      "costs": {
+        "huffman": 8.590135250836383e-9,
+        "s2": 7.05848597281223e-9,
+        "zstd": 3.168832202863094e-8,
+        "zstd-best": 1.0195845469774687e-7
+      },
+      "storedCost": 8.988906025582738e-9,
+      "link": 111248242.7955043,
+      "probeMult": 1
+    },
+    {
+      "seq": 6,
+      "chunk": 21,
+      "kind": "switch",
+      "from": "s2",
+      "to": "stored",
+      "costs": {
+        "huffman": 6.12050159908633e-9,
+        "s2": 5.023538950499208e-9,
+        "zstd": 3.0284133372865155e-8,
+        "zstd-best": 1.0061564691341331e-7
+      },
+      "storedCost": 4.842862994804621e-9,
+      "link": 206489426.0012705,
+      "probeMult": 1
+    },
+    {
+      "seq": 7,
+      "chunk": 29,
+      "kind": "probe",
+      "to": "zstd",
+      "costs": {
+        "huffman": 4.276516572200887e-9,
+        "s2": 3.474027073157456e-9,
+        "zstd": 2.9235677115266124e-8,
+        "zstd-best": 9.961302150517041e-8
+      },
+      "storedCost": 1.7471644630973166e-9,
+      "link": 572355963.6894356,
+      "probeMult": 1
+    },
+    {
+      "seq": 8,
+      "chunk": 33,
+      "kind": "entropy",
+      "to": "stored",
+      "entropy": 7.994090693512345,
+      "count": 4
+    },
+    {
+      "seq": 9,
+      "chunk": 36,
+      "kind": "probe-result",
+      "to": "zstd",
+      "costs": {
+        "huffman": 4.251692504362021e-9,
+        "s2": 3.4542908952371147e-9,
+        "zstd": 1.926920296504939e-8,
+        "zstd-best": 9.95995239762923e-8
+      },
+      "storedCost": 1.7054895963064638e-9,
+      "link": 586341893.9439297,
+      "probeMult": 2
+    },
+    {
+      "seq": 10,
+      "chunk": 37,
+      "kind": "entropy",
+      "to": "stored",
+      "entropy": 7.99435103800832,
+      "count": 8
+    },
+    {
+      "seq": 11,
+      "chunk": 44,
+      "kind": "link",
+      "storedCost": 1.5067328838606509e-9,
+      "link": 663687645.4423254,
+      "prevLink": 124292604.69668566
+    },
+    {
+      "seq": 12,
+      "chunk": 45,
+      "kind": "entropy",
+      "to": "stored",
+      "entropy": 7.994381806566798,
+      "count": 20
+    },
+    {
+      "seq": 13,
+      "chunk": 65,
+      "kind": "probe",
+      "to": "huffman",
+      "costs": {
+        "huffman": 4.049216925916186e-9,
+        "s2": 3.2933142951621384e-9,
+        "zstd": 1.9154139043825536e-8,
+        "zstd-best": 9.94894324318716e-8
+      },
+      "storedCost": 1.3655717869085998e-9,
+      "link": 732293980.8706899,
+      "probeMult": 1
+    },
+    {
+      "seq": 14,
+      "chunk": 69,
+      "kind": "probe-result",
+      "to": "huffman",
+      "costs": {
+        "huffman": 4.1103262731889255e-9,
+        "s2": 3.399689667988189e-9,
+        "zstd": 1.9230174737915943e-8,
+        "zstd-best": 9.95621823164964e-8
+      },
+      "storedCost": 1.5901937735083355e-9,
+      "link": 628854179.0688618,
+      "probeMult": 2
+    },
+    {
+      "seq": 15,
+      "chunk": 82,
+      "kind": "probe",
+      "to": "zstd-best",
+      "costs": {
+        "huffman": 3.944422650444935e-9,
+        "s2": 3.267792554352137e-9,
+        "zstd": 1.9135896444760272e-8,
+        "zstd-best": 9.947197816919759e-8
+      },
+      "storedCost": 1.3116801391528698e-9,
+      "link": 762380987.6742023,
+      "probeMult": 2
+    },
+    {
+      "seq": 16,
+      "chunk": 86,
+      "kind": "link",
+      "storedCost": 1.1558851496594505e-9,
+      "link": 865137855.8627752,
+      "prevLink": 663687645.4423254
+    },
+    {
+      "seq": 17,
+      "chunk": 97,
+      "kind": "entropy",
+      "to": "stored",
+      "entropy": 7.994848446496145,
+      "count": 7
+    },
+    {
+      "seq": 18,
+      "chunk": 103,
+      "kind": "probe-result",
+      "to": "zstd-best",
+      "costs": {
+        "huffman": 4.387178657155002e-9,
+        "s2": 3.6197935436264822e-9,
+        "zstd": 1.9387502045088e-8,
+        "zstd-best": 6.35470993883315e-8
+      },
+      "storedCost": 2.0549645986599508e-9,
+      "link": 486626387.94464064,
+      "probeMult": 4
+    },
+    {
+      "seq": 19,
+      "chunk": 104,
+      "kind": "entropy",
+      "to": "stored",
+      "entropy": 7.9943022687598475,
+      "count": 15
+    },
+    {
+      "seq": 20,
+      "chunk": 118,
+      "kind": "link",
+      "storedCost": 1.5650232660957225e-9,
+      "link": 638968136.553464,
+      "prevLink": 865137855.8627752
+    },
+    {
+      "seq": 21,
+      "chunk": 119,
+      "kind": "entropy",
+      "to": "stored",
+      "entropy": 7.994333159080766,
+      "count": 10
+    },
+    {
+      "seq": 22,
+      "chunk": 129,
+      "kind": "probe",
+      "to": "s2",
+      "costs": {
+        "huffman": 4.008493257811748e-9,
+        "s2": 3.3187301290766623e-9,
+        "zstd": 1.917230594205806e-8,
+        "zstd-best": 6.334099247366754e-8
+      },
+      "storedCost": 1.419239801913396e-9,
+      "link": 704602561.6332182,
+      "probeMult": 1
+    },
+    {
+      "seq": 23,
+      "chunk": 133,
+      "kind": "probe-result",
+      "to": "s2",
+      "costs": {
+        "huffman": 4.1022216339624135e-9,
+        "s2": 3.423635517860585e-9,
+        "zstd": 1.9225569102787065e-8,
+        "zstd-best": 6.339200597051315e-8
+      },
+      "storedCost": 1.57658796738559e-9,
+      "link": 634281131.5871394,
+      "probeMult": 2
+    },
+    {
+      "seq": 24,
+      "chunk": 146,
+      "kind": "probe",
+      "to": "zstd",
+      "costs": {
+        "huffman": 3.975922138512603e-9,
+        "s2": 3.3234162450312627e-9,
+        "zstd": 1.9153796704689373e-8,
+        "zstd-best": 6.332326500670542e-8
+      },
+      "storedCost": 1.3645604606127616e-9,
+      "link": 732836711.0614841,
+      "probeMult": 2
+    },
+    {
+      "seq": 25,
+      "chunk": 151,
+      "kind": "link",
+      "storedCost": 1.2526096512283522e-9,
+      "link": 798333302.8125446,
+      "prevLink": 638968136.553464
+    },
+    {
+      "seq": 26,
+      "chunk": 153,
+      "kind": "probe-result",
+      "to": "zstd",
+      "costs": {
+        "huffman": 4.030022386878757e-9,
+        "s2": 3.3663450590525047e-9,
+        "zstd": 1.5109193448415505e-8,
+        "zstd-best": 6.335271012207728e-8
+      },
+      "storedCost": 1.4553822072556421e-9,
+      "link": 687104730.9872376,
+      "probeMult": 4
+    },
+    {
+      "seq": 27,
+      "chunk": 161,
+      "kind": "entropy",
+      "to": "stored",
+      "entropy": 7.99441361374099,
+      "count": 32
+    }
+  ],
+  "controller": {
+    "seq": 27,
+    "link": 725917786.4547808,
+    "storedCost": 1.377566466422837e-9,
+    "candidates": [
+      {
+        "codec": "s2",
+        "ratio": 0.47267109043875,
+        "speed": 373353330.15747374,
+        "cost": 3.3295638079797636e-9,
+        "measured": true
+      },
+      {
+        "codec": "zstd",
+        "ratio": 0.3375765625,
+        "speed": 68409323.3724341,
+        "cost": 1.5082924678116776e-8,
+        "measured": true
+      },
+      {
+        "codec": "huffman",
+        "ratio": 0.5956750488281249,
+        "speed": 316146800.8180473,
+        "cost": 3.983669491658578e-9,
+        "measured": true
+      },
+      {
+        "codec": "zstd-best",
+        "ratio": 0.324207763671875,
+        "speed": 15903089.39472285,
+        "cost": 6.332748165476341e-8,
+        "measured": true
+      }
+    ],
+    "best": "stored",
+    "probeMult": 4,
+    "storedRun": 14,
+    "config": {
+      "Candidates": "AgMBBA==",
+      "ProbeEvery": 8,
+      "RefreshEvery": 64,
+      "RatioJump": 0.3,
+      "Alpha": 0.2,
+      "MaxLinkRate": 2000000000,
+      "EntropySkip": 7.9,
+      "ProbeBackoffMax": 8,
+      "Pipeline": false
+    }
+  },
+  "security": {
+    "pake": "PAKE (password-authenticated key exchange)",
+    "curve": "p256",
+    "kdf": "HKDF-SHA256 over the PAKE transcript",
+    "keyConfirm": "HMAC-SHA256",
+    "cipher": "AES-256-GCM",
+    "keyBits": 256,
+    "hash": "xxhash"
+  },
+  "features": {
+    "adaptive-chunk-compression": true,
+    "compression-disabled": false,
+    "legacy-file-compression": false,
+    "zstd-best (v2)": true
+  },
+  "chunks": {
+    "count": 192,
+    "rawBytes": 6291456,
+    "wireBytes": 5841595,
+    "perCodec": {
+      "huffman": 4,
+      "s2": 12,
+      "stored": 167,
+      "zstd": 5,
+      "zstd-best": 4
+    },
+    "entropyHist": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      96,
+      0,
+      0,
+      0,
+      0,
+      0,
+      96
+    ],
+    "unmeasuredEntropy": 0,
+    "ratioHist": [
+      0,
+      0,
+      0,
+      9,
+      12,
+      4,
+      0,
+      0,
+      0,
+      0,
+      167
+    ],
+    "compressUs": 15694,
+    "sendUs": 9806,
+    "decodeUs": 0,
+    "missed": 0
+  },
+  "traceFile": "C:\\Users\\Lenovo LOQ\\Desktop\\project-template\\docs\\samples\\croc-trace-send-20261203-180226.csv"
+}

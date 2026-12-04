@@ -1,0 +1,5 @@
+kind,rate_mbps,mode,rep,size_bytes,seconds,wire_bytes,hash_ok
+text,50,stock,1,93750000,10.26,111961803,true
+text,50,stock,2,93750000,10.72,111961792,true
+text,50,nocompress,1,93750000,18.68,187769300,true
+text,50,nocompress,2,93750000,17.95,187769313,true

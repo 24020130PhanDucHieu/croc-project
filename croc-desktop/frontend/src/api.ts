@@ -1,0 +1,671 @@
+// Typed wrappers around the Wails-bound Go backend and runtime events.
+// Falls back gracefully in a plain browser (no Wails bridge), so the UI can
+// be rendered standalone for design review.
+
+import * as AppBindings from "../bindings/croc-desktop/app";
+import { Events, Clipboard } from "@wailsio/runtime";
+
+type WailsApp = {
+  PickFiles(): Promise<string[]>;
+  PickDirectory(): Promise<string>;
+  PathsIsDir(paths: string[]): Promise<string[]>;
+  GetDefaultDownloadDir(): Promise<string>;
+  StartSend(paths: string[]): Promise<string>;
+  StartSendText(text: string): Promise<string>;
+  StartReceive(code: string, outDir: string): Promise<void>;
+  NormalizeCode(input: string): Promise<string>;
+  CancelTransfer(): Promise<void>;
+  RespondAccept(accept: boolean): Promise<void>;
+  RespondOverwrite(overwrite: boolean): Promise<void>;
+  GetQrPng(text: string): Promise<string>;
+  GetFileDataURL(path: string): Promise<string>;
+  GetHistory(): Promise<HistoryItem[]>;
+  ClearHistory(): Promise<void>;
+  GetLogs(): Promise<LogEntry[]>;
+  ClearLogs(): Promise<void>;
+  IsTransferRunning(): Promise<boolean>;
+  DecodeCodeFromFile(path: string): Promise<string>;
+  DecodeCodeFromBase64(b64: string): Promise<string>;
+  PickImage(): Promise<string>;
+  GetSettings(): Promise<Settings>;
+  SaveSettings(s: Settings): Promise<void>;
+  GetAppInfo(): Promise<AppInfo>;
+  StartRelay(ports: string[], password: string): Promise<void>;
+  StopRelay(): Promise<void>;
+  GetRelayState(): Promise<RelayState>;
+  RunQuickBenchmark(kind: string, rateMbps: number, sizeMB: number): Promise<void>;
+  CancelBenchmark(): Promise<void>;
+  GetRecordedBenchmarks(): Promise<RecordedBenchmarks>;
+  StartSendWith(paths: string[], tech: Technique): Promise<string>;
+  GetTechniquePresets(): Promise<TechniquePreset[]>;
+  GetLastTechnique(): Promise<Technique>;
+  RunCompare(
+    paths: string[],
+    kind: string,
+    rateMbps: number,
+    sizeMB: number,
+    presetIds: string[]
+  ): Promise<void>;
+  GetLanAddresses(): Promise<string[]>;
+  GetMonitorReport(): Promise<MonitorReport | null>;
+  ExportMonitorReport(): Promise<string>;
+  ExportLogs(): Promise<string>;
+  GetControllerConfig(): Promise<ControllerFacts>;
+  GetProtocolFacts(): Promise<ProtocolFacts>;
+};
+
+// Preview stubs keep the UI renderable for design review when no backend is
+// present (plain browser). Live bindings are preferred when the Wails bridge
+// is available.
+const previewStub: Partial<WailsApp> = {
+  GetSettings: () =>
+    Promise.resolve({
+      relayAddress: "croc.schollz.com",
+      relayAddress6: "croc6.schollz.com",
+      relayPassword: "pass123",
+      curve: "p256",
+      hashAlgorithm: "xxhash",
+      onlyLocal: false,
+      disableLocal: false,
+      noCompress: false,
+      overwrite: false,
+      downloadDir: "",
+      socks5: "",
+      httpProxy: "",
+      zipFolder: false,
+      exclude: "",
+      throttleUpload: "",
+      ip: "",
+      theme: "system",
+      language: "vi",
+      savedCodes: [],
+    }),
+  GetAppInfo: () =>
+    Promise.resolve({
+      version: "0.2.0",
+      crocVersion: "preview",
+      defaultRelay: "croc.schollz.com",
+      defaultRelay6: "croc6.schollz.com",
+    }),
+  GetDefaultDownloadDir: () => Promise.resolve(""),
+  GetRelayState: () => Promise.resolve({ running: false }),
+  // the same file the Go backend embeds, so the preview shows real numbers
+  GetRecordedBenchmarks: () =>
+    import("../../benchdata/summary.json").then((m) => m.default as RecordedBenchmarks),
+};
+
+// Design review only: with ?preview=1 in a plain browser, starting a
+// transfer succeeds so the in-transfer UI can be driven by synthetic events.
+// Never active in the app, where the URL carries no such flag.
+if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("preview")) {
+  previewStub.StartSend = () => Promise.resolve("7-preview-code-demo");
+  previewStub.StartSendText = () => Promise.resolve("7-preview-code-demo");
+  previewStub.StartReceive = () => Promise.resolve();
+  previewStub.CancelTransfer = () => Promise.resolve();
+  previewStub.GetQrPng = () => Promise.resolve("");
+  previewStub.GetProtocolFacts = () =>
+    Promise.resolve({
+      chunkBytes: 32768,
+      positionBytes: 8,
+      frameHeaderBytes: 1,
+      dataConnections: 4,
+      pake: "PAKE (password-authenticated key exchange)",
+      kdf: "HKDF-SHA256 over the PAKE transcript",
+      keyConfirm: "HMAC-SHA256",
+      cipher: "AES-256-GCM",
+      keyBits: 256,
+      codecs: ["stored", "s2", "huffman", "zstd", "zstd-best"],
+      features: ["adaptive-chunk-compression-v1", "adaptive-chunk-compression-v2"],
+      maxLinkRate: 2e9,
+    });
+  previewStub.GetControllerConfig = () =>
+    Promise.resolve({
+      candidates: ["s2", "zstd", "huffman", "zstd-best"],
+      config: {
+        Candidates: [2, 3, 1],
+        ProbeEvery: 8,
+        RefreshEvery: 64,
+        RatioJump: 0.3,
+        Alpha: 0.2,
+        MaxLinkRate: 2e9,
+        EntropySkip: 7.9,
+        ProbeBackoffMax: 8,
+        Pipeline: false,
+      },
+    });
+  previewStub.PathsIsDir = () => Promise.resolve([]);
+  previewStub.GetLanAddresses = () => Promise.resolve(["192.168.1.20"]);
+  previewStub.RunCompare = () => Promise.resolve();
+  previewStub.StartSendWith = () => Promise.resolve("7-preview-code-demo");
+  previewStub.GetLastTechnique = () =>
+    Promise.resolve({
+      adaptive: true,
+      entropySkip: true,
+      backoff: true,
+      zstdBest: true,
+      pipeline: false,
+    });
+  previewStub.GetTechniquePresets = () =>
+    Promise.resolve([
+      {
+        id: "toi-uu",
+        name: "Tối ưu (mặc định)",
+        desc: "",
+        tech: { adaptive: true, entropySkip: true, backoff: true, zstdBest: true, pipeline: false },
+      },
+      {
+        id: "croc-goc",
+        name: "croc gốc",
+        desc: "",
+        tech: {
+          adaptive: false,
+          entropySkip: false,
+          backoff: false,
+          zstdBest: false,
+          pipeline: false,
+        },
+      },
+      {
+        id: "chi-s2",
+        name: "Chỉ S2 (nhẹ CPU)",
+        desc: "",
+        tech: {
+          adaptive: true,
+          entropySkip: true,
+          backoff: true,
+          zstdBest: false,
+          pipeline: false,
+        },
+      },
+    ]);
+  previewStub.GetHistory = () =>
+    Promise.resolve([
+      {
+        id: "demo-1",
+        time: new Date().toISOString(),
+        direction: "send",
+        status: "completed",
+        totalFiles: 1,
+        totalSize: 8e6,
+        files: [{ name: "demo-log.txt", size: 8e6 }],
+        compression: {
+          rawBytes: 8e6,
+          wireBytes: 2.1e6,
+          codecMix: { zstd: 6e6, s2: 1.5e6, stored: 0.5e6 },
+          durationMs: 1900,
+          bytesPerSec: 4.2e6,
+          side: "send",
+        },
+      },
+      {
+        id: "demo-2",
+        time: new Date().toISOString(),
+        direction: "receive",
+        status: "completed",
+        totalFiles: 1,
+        totalSize: 5e6,
+        files: [{ name: "demo-photo.jpg", size: 5e6 }],
+        compression: { rawBytes: 0, wireBytes: 0, durationMs: 4200, bytesPerSec: 1.19e6 },
+      },
+    ]);
+}
+
+const rejectingProxy = new Proxy(
+  {},
+  {
+    get:
+      () =>
+      (..._args: unknown[]) =>
+        Promise.reject(new Error("backend unavailable")),
+  }
+);
+
+export const App: WailsApp = new Proxy(previewStub, {
+  get: (target, prop: string | symbol) => {
+    const bound = (AppBindings as Record<string, unknown>)[prop as string];
+    if (typeof bound === "function") {
+      return (...args: unknown[]) => {
+        const result = (bound as (...a: unknown[]) => Promise<unknown>)(...args);
+        if (result && typeof (result as Promise<unknown>).then === "function") {
+          return (result as Promise<unknown>).catch((err: unknown) => {
+            const stub = (target as Record<string, unknown>)[prop as string];
+            if (typeof stub === "function") {
+              return (stub as (...a: unknown[]) => unknown)(...args);
+            }
+            return Promise.reject(err);
+          });
+        }
+        return result;
+      };
+    }
+    return (target as Record<string, unknown>)[prop as string] ?? (rejectingProxy as any)[prop];
+  },
+}) as unknown as WailsApp;
+
+/**
+ * Settings calls with no preview fallback: they reject when the backend is
+ * unreachable. Use these for read-modify-write paths, so a failed read can
+ * never be "saved" back as preview defaults over the user's real settings.
+ */
+export const AppStrict: Pick<WailsApp, "GetSettings" | "SaveSettings"> = {
+  GetSettings: () => Promise.resolve().then(() => AppBindings.GetSettings()) as Promise<Settings>,
+  SaveSettings: (s: Settings) =>
+    Promise.resolve().then(() => AppBindings.SaveSettings(s as never)) as Promise<void>,
+};
+
+// E2E bridge: Playwright helpers (and older snippets) call window.go.main.App
+// and window.runtime.* — the v2 surface. Production UI uses App / onEvent /
+// copyToClipboard above, which talk to v3 bindings and @wailsio/runtime.
+// Keep this shim until e2e/ is updated to import bindings directly.
+if (typeof window !== "undefined") {
+  (window as any).go = { main: { App: AppBindings } };
+  (window as any).runtime = {
+    EventsOn: (name: string, cb: (data?: any) => void) =>
+      Events.On(name, (ev: { data?: any }) => cb(ev?.data)),
+    EventsOff: (...names: string[]) => {
+      for (const n of names) Events.Off(n);
+    },
+    EventsEmit: (name: string, data?: any) => Events.Emit(name, data),
+    ClipboardSetText: (text: string) =>
+      Clipboard.SetText(text)
+        .then(() => true)
+        .catch(() => false),
+  };
+}
+
+export interface FileEntry {
+  name: string;
+  folder: string;
+  size: number;
+}
+
+export interface AcceptPayload {
+  files: FileEntry[];
+  totalSize: number;
+  totalFolders: number;
+  senderId: string;
+  isText: boolean;
+}
+
+export interface OverwritePayload {
+  path: string;
+  resumePct: number;
+}
+
+export interface ProgressPayload {
+  filename: string;
+  bytesDone: number;
+  bytesTotal: number;
+  filesDone: number;
+  filesTotal: number;
+  // Adaptive compression stats (sender side; absent when not in use).
+  rawBytes?: number;
+  wireBytes?: number;
+  codecMix?: Record<string, number>;
+  side?: "send" | "receive";
+  // Sender-only controller details.
+  linkRate?: number;
+  entropySkips?: number;
+  probes?: number;
+}
+
+/** Share of raw bytes not sent thanks to adaptive compression, or null if not in use. */
+export function compressionSavingsPct(p: ProgressPayload): number | null {
+  if (!p.rawBytes || p.rawBytes <= 0 || p.wireBytes === undefined) return null;
+  return Math.max(0, Math.round((1 - p.wireBytes / p.rawBytes) * 100));
+}
+
+export interface ReceivedFile {
+  name: string;
+  path: string;
+  size: number;
+}
+
+export interface DonePayload {
+  isText: boolean;
+  text?: string;
+  files?: ReceivedFile[];
+}
+
+export interface HistoryFile {
+  name: string;
+  path?: string;
+  size: number;
+}
+
+export interface HistoryItem {
+  id: string;
+  time: string;
+  direction: "send" | "receive";
+  status: "completed" | "cancelled" | "error";
+  error?: string;
+  isText?: boolean;
+  text?: string;
+  files?: HistoryFile[];
+  totalFiles?: number;
+  totalSize?: number;
+  dir?: string;
+  compression?: CompressionSummary | null;
+}
+
+/** Data-phase summary stored with each history item. */
+export interface CompressionSummary {
+  rawBytes: number;
+  wireBytes: number;
+  codecMix?: Record<string, number>;
+  durationMs: number;
+  bytesPerSec: number;
+  side?: "send" | "receive";
+}
+
+export interface RecordedFinalRow {
+  kind: string;
+  rateMbps: number;
+  stockMBps: number;
+  noCompressMBps: number;
+  adaptiveMBps: number;
+  /** adaptive / stock as printed in table.md (from unrounded MB/s) */
+  speedup?: number;
+  wireRatio: number;
+  reps: string;
+}
+
+export interface RecordedLitRow {
+  technique: string;
+  kind: string;
+  rateMbps: number;
+  base: string;
+  new: string;
+  baseMBps: number;
+  newMBps: number;
+  speedup: number;
+  reps: number;
+  source: string;
+}
+
+export interface RecordedRelayRow {
+  mode: string;
+  runs: number;
+  failures: number;
+  sources: string[];
+}
+
+export interface RecordedBenchmarks {
+  final: RecordedFinalRow[];
+  literature: RecordedLitRow[];
+  relay?: RecordedRelayRow[];
+  sources: string[];
+}
+
+export interface BenchProgress {
+  variant: string;
+  bytesDone: number;
+  bytesTotal: number;
+}
+
+export interface BenchResult {
+  variant: string;
+  seconds: number;
+  sizeBytes: number;
+  wireBytes: number;
+  mbps: number;
+  hashOk: boolean;
+  codecMix?: Record<string, number>;
+  kind: string;
+  rateMbps: number;
+}
+
+export interface LogEntry {
+  id: string;
+  time: string;
+  level: "debug" | "info" | "warn" | "error";
+  source: string;
+  message: string;
+}
+
+export interface SavedCode {
+  name: string;
+  code: string;
+}
+
+export interface Settings {
+  relayAddress: string;
+  relayAddress6: string;
+  relayPassword: string;
+  curve: string;
+  hashAlgorithm: string;
+  onlyLocal: boolean;
+  disableLocal: boolean;
+  noCompress: boolean;
+  overwrite: boolean;
+  downloadDir: string;
+  socks5: string;
+  httpProxy: string;
+  zipFolder: boolean;
+  exclude: string;
+  throttleUpload: string;
+  ip: string;
+  theme: "system" | "light" | "dark";
+  language: string;
+  savedCodes?: SavedCode[];
+  /** write a CSV row per data chunk to the download folder (monitor trace) */
+  traceChunks?: boolean;
+}
+
+/** Product / engine metadata for the Settings about section. */
+export interface AppInfo {
+  version: string;
+  crocVersion: string;
+  defaultRelay: string;
+  defaultRelay6: string;
+}
+
+export interface RelayState {
+  running: boolean;
+  ports?: string[];
+  error?: string;
+}
+
+export type TransferStateName = "connecting" | "waiting" | "transferring" | "cancelled";
+
+// Subscribe to a backend event; returns an unsubscribe function.
+// v3 delivers a WailsEvent object; we unwrap .data for callers.
+export function onEvent<T>(name: string, callback: (data: T) => void): () => void {
+  try {
+    return Events.On(name, (ev: { data?: T }) => callback(ev?.data as T));
+  } catch {
+    return () => {};
+  }
+}
+
+export function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    return Clipboard.SetText(text)
+      .then(() => true)
+      .catch(() => navigator.clipboard.writeText(text).then(() => true));
+  } catch {
+    return navigator.clipboard.writeText(text).then(() => true);
+  }
+}
+
+export function formatBytes(n: number): string {
+  if (!n || n < 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  let v = n;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
+    i++;
+  }
+  return `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}
+
+// ---- transfer monitor (see monitor.go / croc monitor.go) ----
+
+export interface ConnStats {
+  index: number;
+  bytes: number;
+  chunks: number;
+  sendNanos: number;
+  lastNanos: number;
+}
+
+export interface ChunkRecord {
+  seq: number;
+  conn: number;
+  pos: number;
+  codec: string;
+  raw: number;
+  wire: number;
+  /** bits per byte; negative when not measured (receiver, legacy path) */
+  entropy: number;
+  compressUs: number;
+  sendUs: number;
+  decodeUs: number;
+  atNanos: number;
+}
+
+export interface Stage {
+  name: string;
+  atNanos: number;
+  detail?: string;
+}
+
+export interface Decision {
+  seq: number;
+  chunk: number;
+  kind: string;
+  from?: string;
+  to?: string;
+  costs?: Record<string, number>;
+  storedCost?: number;
+  link?: number;
+  prevLink?: number;
+  entropy?: number;
+  oldRatio?: number;
+  newRatio?: number;
+  gain?: boolean;
+  probeMult?: number;
+  count?: number;
+}
+
+export interface CandidateState {
+  codec: string;
+  ratio: number;
+  speed: number;
+  cost: number;
+  measured: boolean;
+}
+
+export interface ControllerConfig {
+  Candidates: number[];
+  ProbeEvery: number;
+  RefreshEvery: number;
+  RatioJump: number;
+  Alpha: number;
+  MaxLinkRate: number;
+  EntropySkip: number;
+  ProbeBackoffMax: number;
+  Pipeline: boolean;
+}
+
+export interface Explanation {
+  seq: number;
+  link: number;
+  storedCost: number;
+  candidates: CandidateState[];
+  best: string;
+  probeMult: number;
+  storedRun: number;
+  config: ControllerConfig;
+}
+
+export interface SecurityInfo {
+  pake: string;
+  curve: string;
+  kdf: string;
+  keyConfirm: string;
+  cipher: string;
+  keyBits: number;
+  hash: string;
+}
+
+/** compression techniques selectable per transfer (croc technique.go) */
+export interface Technique {
+  adaptive: boolean;
+  entropySkip: boolean;
+  backoff: boolean;
+  zstdBest: boolean;
+  pipeline: boolean;
+}
+
+export interface TechniquePreset {
+  id: string;
+  name: string;
+  desc: string;
+  tech: Technique;
+}
+
+/** one preset's run in the Send tab's comparison */
+export interface CompareResult extends BenchResult {
+  preset: string;
+  label: string;
+  truncated?: boolean;
+}
+
+export interface MonitorEvent {
+  side: string;
+  conns: ConnStats[] | null;
+  chunks: ChunkRecord[] | null;
+  lastChunkSeq: number;
+  droppedChunks: number;
+  stages: Stage[] | null;
+  decisions: Decision[] | null;
+  droppedDecisions: number;
+  controller?: Explanation | null;
+  security: SecurityInfo;
+  features: Record<string, boolean> | null;
+  chunkSize: number;
+  techniques?: Technique;
+  elapsedMs: number;
+  final: boolean;
+}
+
+export interface MonitorReport {
+  side: string;
+  startedAt: string;
+  endedAt?: string;
+  stages: Stage[] | null;
+  conns: ConnStats[] | null;
+  decisions: Decision[] | null;
+  controller?: Explanation | null;
+  security: SecurityInfo;
+  features: Record<string, boolean> | null;
+  chunks: {
+    count: number;
+    rawBytes: number;
+    wireBytes: number;
+    perCodec: Record<string, number> | null;
+  };
+  traceFile?: string;
+}
+
+export interface ControllerFacts {
+  config: ControllerConfig;
+  candidates: string[];
+}
+
+export interface ProtocolFacts {
+  chunkBytes: number;
+  positionBytes: number;
+  frameHeaderBytes: number;
+  dataConnections: number;
+  pake: string;
+  kdf: string;
+  keyConfirm: string;
+  cipher: string;
+  keyBits: number;
+  codecs: string[];
+  features: string[];
+  maxLinkRate: number;
+}

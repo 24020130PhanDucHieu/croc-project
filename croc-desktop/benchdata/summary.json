@@ -1,0 +1,525 @@
+{
+  "final": [
+    {
+      "kind": "text",
+      "rateMbps": 1,
+      "stockMBps": 0.21,
+      "noCompressMBps": 0.12,
+      "adaptiveMBps": 0.28,
+      "speedup": 1.36,
+      "wireRatio": 0.75,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "text",
+      "rateMbps": 10,
+      "stockMBps": 2.04,
+      "noCompressMBps": 1.18,
+      "adaptiveMBps": 3.26,
+      "speedup": 1.6,
+      "wireRatio": 0.61,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "text",
+      "rateMbps": 50,
+      "stockMBps": 10.02,
+      "noCompressMBps": 5.12,
+      "adaptiveMBps": 16.66,
+      "speedup": 1.66,
+      "wireRatio": 0.58,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "text",
+      "rateMbps": 500,
+      "stockMBps": 42.76,
+      "noCompressMBps": 33.87,
+      "adaptiveMBps": 119.2,
+      "speedup": 2.79,
+      "wireRatio": 0.59,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "log",
+      "rateMbps": 1,
+      "stockMBps": 0.19,
+      "noCompressMBps": 0.12,
+      "adaptiveMBps": 0.45,
+      "speedup": 2.31,
+      "wireRatio": 0.43,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "log",
+      "rateMbps": 10,
+      "stockMBps": 1.86,
+      "noCompressMBps": 1.18,
+      "adaptiveMBps": 4.05,
+      "speedup": 2.17,
+      "wireRatio": 0.39,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "log",
+      "rateMbps": 50,
+      "stockMBps": 8.3,
+      "noCompressMBps": 5.99,
+      "adaptiveMBps": 31.18,
+      "speedup": 3.76,
+      "wireRatio": 0.26,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "log",
+      "rateMbps": 500,
+      "stockMBps": 65.69,
+      "noCompressMBps": 42,
+      "adaptiveMBps": 136.78,
+      "speedup": 2.08,
+      "wireRatio": 0.28,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "random",
+      "rateMbps": 1,
+      "stockMBps": 0.12,
+      "noCompressMBps": 0.12,
+      "adaptiveMBps": 0.12,
+      "speedup": 1,
+      "wireRatio": 1,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "random",
+      "rateMbps": 10,
+      "stockMBps": 1.19,
+      "noCompressMBps": 1.15,
+      "adaptiveMBps": 1.16,
+      "speedup": 0.98,
+      "wireRatio": 1,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "random",
+      "rateMbps": 50,
+      "stockMBps": 5.73,
+      "noCompressMBps": 6.02,
+      "adaptiveMBps": 5.86,
+      "speedup": 1.02,
+      "wireRatio": 1,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "random",
+      "rateMbps": 500,
+      "stockMBps": 46.79,
+      "noCompressMBps": 47.48,
+      "adaptiveMBps": 48.01,
+      "speedup": 1.03,
+      "wireRatio": 1,
+      "reps": "5 / 5"
+    },
+    {
+      "kind": "zip",
+      "rateMbps": 1,
+      "stockMBps": 0.12,
+      "noCompressMBps": 0.12,
+      "adaptiveMBps": 0.12,
+      "speedup": 1.05,
+      "wireRatio": 1,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "zip",
+      "rateMbps": 10,
+      "stockMBps": 1.2,
+      "noCompressMBps": 1.21,
+      "adaptiveMBps": 1.2,
+      "speedup": 1,
+      "wireRatio": 1,
+      "reps": "4 / 3"
+    },
+    {
+      "kind": "zip",
+      "rateMbps": 50,
+      "stockMBps": 5.63,
+      "noCompressMBps": 6.01,
+      "adaptiveMBps": 5.88,
+      "speedup": 1.04,
+      "wireRatio": 1,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "zip",
+      "rateMbps": 500,
+      "stockMBps": 47.04,
+      "noCompressMBps": 44.64,
+      "adaptiveMBps": 46.45,
+      "speedup": 0.99,
+      "wireRatio": 1,
+      "reps": "5 / 5"
+    },
+    {
+      "kind": "mixed",
+      "rateMbps": 1,
+      "stockMBps": 0.15,
+      "noCompressMBps": 0.12,
+      "adaptiveMBps": 0.14,
+      "speedup": 0.92,
+      "wireRatio": 1.07,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "mixed",
+      "rateMbps": 10,
+      "stockMBps": 1.46,
+      "noCompressMBps": 1.21,
+      "adaptiveMBps": 1.54,
+      "speedup": 1.05,
+      "wireRatio": 0.9,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "mixed",
+      "rateMbps": 50,
+      "stockMBps": 7.13,
+      "noCompressMBps": 5.95,
+      "adaptiveMBps": 8.65,
+      "speedup": 1.21,
+      "wireRatio": 0.85,
+      "reps": "3 / 3"
+    },
+    {
+      "kind": "mixed",
+      "rateMbps": 500,
+      "stockMBps": 55.49,
+      "noCompressMBps": 42.11,
+      "adaptiveMBps": 54.81,
+      "speedup": 0.99,
+      "wireRatio": 0.91,
+      "reps": "3 / 3"
+    }
+  ],
+  "literature": [
+    {
+      "technique": "backoff-entropy",
+      "kind": "alt",
+      "rateMbps": 10,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 1.6,
+      "newMBps": 1.73,
+      "speedup": 1.08,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "alt",
+      "rateMbps": 50,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 8.01,
+      "newMBps": 8.85,
+      "speedup": 1.11,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "alt",
+      "rateMbps": 500,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 61.59,
+      "newMBps": 65.54,
+      "speedup": 1.06,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "log",
+      "rateMbps": 10,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 5.76,
+      "newMBps": 5.76,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "log",
+      "rateMbps": 50,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 30.22,
+      "newMBps": 31.51,
+      "speedup": 1.04,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "log",
+      "rateMbps": 500,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 116.3,
+      "newMBps": 119.53,
+      "speedup": 1.03,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "random",
+      "rateMbps": 10,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 1.22,
+      "newMBps": 1.22,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "random",
+      "rateMbps": 50,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 6.12,
+      "newMBps": 6.12,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "random",
+      "rateMbps": 500,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 53.77,
+      "newMBps": 53.87,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "text",
+      "rateMbps": 10,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 3.08,
+      "newMBps": 3.09,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "text",
+      "rateMbps": 50,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 16.31,
+      "newMBps": 16.21,
+      "speedup": 0.99,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "text",
+      "rateMbps": 500,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 73.6,
+      "newMBps": 79.22,
+      "speedup": 1.08,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "zip",
+      "rateMbps": 10,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 1.23,
+      "newMBps": 1.23,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "zip",
+      "rateMbps": 50,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 6,
+      "newMBps": 6.06,
+      "speedup": 1.01,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "backoff-entropy",
+      "kind": "zip",
+      "rateMbps": 500,
+      "base": "base",
+      "new": "lit1",
+      "baseMBps": 49.23,
+      "newMBps": 49.46,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit1.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "alt",
+      "rateMbps": 1,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 0.13,
+      "newMBps": 0.14,
+      "speedup": 1.08,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "alt",
+      "rateMbps": 10,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 1.73,
+      "newMBps": 1.75,
+      "speedup": 1.01,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "alt",
+      "rateMbps": 50,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 8.84,
+      "newMBps": 8.86,
+      "speedup": 1,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "log",
+      "rateMbps": 1,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 0.38,
+      "newMBps": 0.45,
+      "speedup": 1.21,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "log",
+      "rateMbps": 10,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 5.79,
+      "newMBps": 5.91,
+      "speedup": 1.02,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "log",
+      "rateMbps": 50,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 30.27,
+      "newMBps": 31.29,
+      "speedup": 1.03,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "text",
+      "rateMbps": 1,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 0.19,
+      "newMBps": 0.19,
+      "speedup": 1.01,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "text",
+      "rateMbps": 10,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 3.07,
+      "newMBps": 3.13,
+      "speedup": 1.02,
+      "reps": 3,
+      "source": "lit3.csv"
+    },
+    {
+      "technique": "zstd-best",
+      "kind": "text",
+      "rateMbps": 50,
+      "base": "lit1",
+      "new": "lit3",
+      "baseMBps": 16.41,
+      "newMBps": 15.67,
+      "speedup": 0.95,
+      "reps": 8,
+      "source": "lit3.csv"
+    }
+  ],
+  "relay": [
+    {
+      "mode": "buggy",
+      "runs": 200,
+      "failures": 22,
+      "sources": [
+        "relay_par_buggy_1.csv",
+        "relay_par_buggy_2.csv",
+        "relay_par_buggy_3.csv",
+        "relay_par_buggy_4.csv"
+      ]
+    },
+    {
+      "mode": "fixed",
+      "runs": 200,
+      "failures": 0,
+      "sources": [
+        "relay_par_fixed_1.csv",
+        "relay_par_fixed_2.csv",
+        "relay_par_fixed_3.csv",
+        "relay_par_fixed_4.csv"
+      ]
+    }
+  ],
+  "sources": [
+    "bench/results/table.md",
+    "bench/results/lit1.csv",
+    "bench/results/lit3.csv",
+    "bench/results/lit3_text50.csv",
+    "bench/results/relay_par_*.csv"
+  ]
+}

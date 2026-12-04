@@ -1,0 +1,32 @@
+2026-12-03 18:02:26.712 debug transfer   transfer started (send)
+2026-12-03 18:02:26.714 info  transfer   sending 1 item(s), code robin-sadly-throb
+2026-12-03 18:02:26.714 debug transfer   state → waiting
+2026-12-03 18:02:26.760 debug transfer   state → transferring
+2026-12-03 18:02:26.779 info  controller [measure] #4 first measurement of zstd
+2026-12-03 18:02:26.779 info  controller [measure] #7 first measurement of huffman
+2026-12-03 18:02:26.779 info  controller [measure] #10 first measurement of zstd-best
+2026-12-03 18:02:26.779 info  controller [link] #11 estimate 172.80 MB/s → 124.29 MB/s (-28%)
+2026-12-03 18:02:26.779 info  controller [switch] #13 start → s2 · stored 0.009 µs/B · s2 0.007 µs/B · huffman 0.009 µs/B · zstd 0.032 µs/B · zstd-best 0.102 µs/B · link 111.25 MB/s
+2026-12-03 18:02:26.779 info  controller [switch] #21 s2 → stored · stored 0.005 µs/B · s2 0.005 µs/B · huffman 0.006 µs/B · zstd 0.030 µs/B · zstd-best 0.101 µs/B · link 206.49 MB/s
+2026-12-03 18:02:26.779 info  controller [probe] #29 trying zstd while storing (interval ×1)
+2026-12-03 18:02:26.779 info  controller [entropy] #33 4 chunk(s) stored without compressing · mean entropy 7.994 bit/B
+2026-12-03 18:02:26.779 info  controller [probe-result] #36 zstd: no gain → back off · next interval ×2 · s2 0.003 µs/B · huffman 0.004 µs/B · zstd 0.019 µs/B · zstd-best 0.100 µs/B
+2026-12-03 18:02:26.779 info  controller [entropy] #37 8 chunk(s) stored without compressing · mean entropy 7.994 bit/B
+2026-12-03 18:02:26.779 info  controller [link] #44 estimate 124.29 MB/s → 663.69 MB/s (+434%)
+2026-12-03 18:02:26.779 info  controller [entropy] #45 20 chunk(s) stored without compressing · mean entropy 7.994 bit/B
+2026-12-03 18:02:26.779 info  controller [probe] #65 trying huffman while storing (interval ×1)
+2026-12-03 18:02:26.779 info  controller [probe-result] #69 huffman: no gain → back off · next interval ×2 · s2 0.003 µs/B · huffman 0.004 µs/B · zstd 0.019 µs/B · zstd-best 0.100 µs/B
+2026-12-03 18:02:26.779 info  controller [probe] #82 trying zstd-best while storing (interval ×2)
+2026-12-03 18:02:26.779 info  controller [link] #86 estimate 663.69 MB/s → 865.14 MB/s (+30%)
+2026-12-03 18:02:26.779 info  controller [entropy] #97 7 chunk(s) stored without compressing · mean entropy 7.995 bit/B
+2026-12-03 18:02:26.779 info  controller [probe-result] #103 zstd-best: no gain → back off · next interval ×4 · s2 0.004 µs/B · huffman 0.004 µs/B · zstd 0.019 µs/B · zstd-best 0.064 µs/B
+2026-12-03 18:02:26.779 info  controller [entropy] #104 15 chunk(s) stored without compressing · mean entropy 7.994 bit/B
+2026-12-03 18:02:26.779 info  controller [link] #118 estimate 865.14 MB/s → 638.97 MB/s (-26%)
+2026-12-03 18:02:26.779 info  controller [entropy] #119 10 chunk(s) stored without compressing · mean entropy 7.994 bit/B
+2026-12-03 18:02:26.779 info  controller [probe] #129 trying s2 while storing (interval ×1)
+2026-12-03 18:02:26.779 info  controller [probe-result] #133 s2: no gain → back off · next interval ×2 · s2 0.003 µs/B · huffman 0.004 µs/B · zstd 0.019 µs/B · zstd-best 0.063 µs/B
+2026-12-03 18:02:26.779 info  controller [probe] #146 trying zstd while storing (interval ×2)
+2026-12-03 18:02:26.779 info  controller [link] #151 estimate 638.97 MB/s → 798.33 MB/s (+25%)
+2026-12-03 18:02:26.779 info  controller [probe-result] #153 zstd: no gain → back off · next interval ×4 · s2 0.003 µs/B · huffman 0.004 µs/B · zstd 0.015 µs/B · zstd-best 0.063 µs/B
+2026-12-03 18:02:26.779 info  controller [entropy] #161 32 chunk(s) stored without compressing · mean entropy 7.994 bit/B
+2026-12-03 18:02:26.780 info  transfer   transfer complete

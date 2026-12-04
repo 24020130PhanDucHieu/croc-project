@@ -1,0 +1,3 @@
+kind,rate_mbps,mode,rep,size_bytes,seconds,wire_bytes,hash_ok,send_cpu_s,recv_cpu_s,sender_mix
+text,10,new,1,8388608,7.10,16450684,true,0.33,0.73,96/2/0/2
+random,10,new,1,8388608,7.11,16818113,true,0.38,0.62,95/2/1/2

@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_third_party_croc_internal_cli_layout_go", "label": "layout.go", "file_type": "code", "source_file": "third_party/croc/internal/cli/layout.go", "source_location": "L1"}], "edges": [], "raw_calls": [], "go_imports": {}, "go_type_table": {"path": "$graphify-root$/third_party/croc/internal/cli/layout.go", "table": {}}}

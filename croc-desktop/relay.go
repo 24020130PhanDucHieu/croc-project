@@ -1,0 +1,163 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"strings"
+	"sync"
+
+	"github.com/schollz/croc/v11/src/models"
+	"github.com/schollz/croc/v11/src/tcp"
+)
+
+const eventRelayState = "relay:state"
+
+type relayState struct {
+	Running bool     `json:"running"`
+	Ports   []string `json:"ports,omitempty"`
+	Error   string   `json:"error,omitempty"`
+}
+
+// relayManager runs a croc relay (one control port plus transfer ports,
+// mirroring `croc relay`) with cancellable contexts.
+type relayManager struct {
+	// emit publishes a frontend event; set by setEmit, swappable in tests
+	emit func(event string, data interface{})
+	// logger records lifecycle events; set by NewApp
+	logger *logManager
+
+	mu      sync.Mutex
+	running bool
+	cancel  context.CancelFunc
+	ports   []string
+}
+
+func newRelayManager() *relayManager {
+	return &relayManager{}
+}
+
+// setEmit wires the manager to a frontend event publisher.
+func (r *relayManager) setEmit(emit func(event string, data interface{})) {
+	r.emit = emit
+}
+
+func (r *relayManager) emitEvent(event string, data interface{}) {
+	if r.emit != nil {
+		r.emit(event, data)
+	}
+}
+
+func (r *relayManager) start(ports []string, password string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running {
+		return fmt.Errorf("relay is already running")
+	}
+	var clean []string
+	for _, p := range ports {
+		if p = strings.TrimSpace(p); p != "" {
+			clean = append(clean, p)
+		}
+	}
+	if len(clean) < 2 {
+		return fmt.Errorf("relay requires at least two ports (control + transfer)")
+	}
+	if password == "" {
+		password = models.DEFAULT_PASSPHRASE
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	r.cancel = cancel
+	r.ports = clean
+
+	banner := strings.Join(clean[1:], ",")
+	errCh := make(chan error, len(clean))
+	for i, port := range clean {
+		var banners []string
+		if i == 0 {
+			banners = append(banners, banner)
+		}
+		go func(portStr string, b ...string) {
+			errCh <- tcp.Ignore(tcp.RunCtx(ctx, "error", "", portStr, password, b...))
+		}(port, banners...)
+	}
+	r.running = true
+	r.emitEvent(eventRelayState, relayState{Running: true, Ports: clean})
+	if r.logger != nil {
+		r.logger.log(levelInfo, "relay", "relay listening on ports %s", strings.Join(clean, ", "))
+	}
+
+	// first server to exit shuts the whole relay down and reports why
+	go func() {
+		err := <-errCh
+		r.mu.Lock()
+		if r.cancel != nil {
+			r.cancel()
+		}
+		r.running = false
+		r.cancel = nil
+		ports := r.ports
+		r.mu.Unlock()
+		state := relayState{Running: false, Ports: ports}
+		if err != nil {
+			state.Error = err.Error()
+			if r.logger != nil {
+				r.logger.log(levelError, "relay", "relay exited: %s", err)
+			}
+		} else if r.logger != nil {
+			r.logger.log(levelInfo, "relay", "relay stopped")
+		}
+		r.emitEvent(eventRelayState, state)
+	}()
+	return nil
+}
+
+func (r *relayManager) stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.cancel != nil {
+		r.cancel()
+		r.cancel = nil
+	}
+	r.running = false
+}
+
+func (r *relayManager) state() relayState {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return relayState{Running: r.running, Ports: r.ports}
+}
+
+// pickLanAddresses keeps the IPv4 addresses another machine on the network can
+// reach: no loopback, link-local or unspecified addresses, no duplicates.
+func pickLanAddresses(addrs []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, a := range addrs {
+		ip := net.ParseIP(a)
+		if ip == nil || ip.To4() == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+			continue
+		}
+		if !seen[a] {
+			seen[a] = true
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// GetLanAddresses lists this machine's LAN IPv4 addresses, to type into the
+// other machine's relay setting when this one hosts the relay.
+func (a *App) GetLanAddresses() []string {
+	ifs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+	var all []string
+	for _, ia := range ifs {
+		if n, ok := ia.(*net.IPNet); ok {
+			all = append(all, n.IP.String())
+		}
+	}
+	return pickLanAddresses(all)
+}

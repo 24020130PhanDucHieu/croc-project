@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react";
+import { App as Backend, Technique, TechniquePreset } from "../../api";
+import { TECHNIQUE_KEYS } from "../../live";
+import { useT } from "../../i18n";
+
+const FALLBACK: Technique = {
+  adaptive: true,
+  entropySkip: true,
+  backoff: true,
+  zstdBest: true,
+  pipeline: false,
+};
+
+const same = (a: Technique, b: Technique) => TECHNIQUE_KEYS.every((k) => a[k] === b[k]);
+
+/**
+ * Chooses which compression techniques this transfer uses: a preset or each
+ * switch on its own. Switching everything off is croc's own behaviour, so the
+ * same file can be sent both ways and compared.
+ */
+export default function TechniquePicker({
+  value,
+  onChange,
+}: {
+  value: Technique;
+  onChange: (t: Technique) => void;
+}) {
+  const t = useT();
+  const [presets, setPresets] = useState<TechniquePreset[]>([]);
+  useEffect(() => {
+    Backend.GetTechniquePresets()
+      .then(setPresets)
+      .catch(() => setPresets([]));
+  }, []);
+  const active = presets.find((p) => same(p.tech, value));
+  const set = (k: keyof Technique, on: boolean) => onChange({ ...value, [k]: on });
+  // the switches below the controller only mean something when it is on
+  const dependent = (k: keyof Technique) => k !== "adaptive" && !value.adaptive;
+  return (
+    <section className="card technique" aria-label={t("tech.title")}>
+      <header className="panel-head">
+        <h3 className="panel-title">{t("tech.title")}</h3>
+        <span className="badge">{active ? active.name : t("tech.custom")}</span>
+      </header>
+      <p className="hint">{t("tech.lead")}</p>
+      <div className="chips">
+        {presets.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={active?.id === p.id ? "chip chip-on" : "chip"}
+            title={p.desc}
+            onClick={() => onChange(p.tech)}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <ul className="technique-list">
+        {TECHNIQUE_KEYS.map((k) => (
+          <li key={k} className={dependent(k) ? "technique-off" : ""}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={value[k]}
+                disabled={dependent(k)}
+                onChange={(e) => set(k, e.target.checked)}
+              />
+              <span className="technique-name">{t(`tech.${k}`)}</span>
+            </label>
+            <span className="technique-desc">{t(`tech.${k}.desc`)}</span>
+          </li>
+        ))}
+      </ul>
+      {!value.adaptive && <p className="hint">{t("tech.legacyNote")}</p>}
+    </section>
+  );
+}
+
+export { FALLBACK as DEFAULT_TECHNIQUE };

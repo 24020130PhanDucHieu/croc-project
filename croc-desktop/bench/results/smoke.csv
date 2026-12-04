@@ -1,0 +1,3 @@
+kind,rate_mbps,mode,rep,seconds,wire_bytes,hash_ok
+text,10,stock,1,2.88,6278049,true
+random,10,stock,1,4.63,10517283,true

@@ -1,0 +1,16 @@
+graphify-out/cache/
+.playwright-mcp/
+.superpowers/
+node_modules/
+
+test-data/
+tools/*.exe
+received/
+
+# build outputs and local state
+croc-desktop/croc-desktop.exe
+croc-desktop/dist/
+croc-desktop/frontend/.vite/
+.claude/prompt-optimizer/
+dolev2016.pdf
+croc-src/

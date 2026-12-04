@@ -1,0 +1,5 @@
+kind,rate_mbps,mode,rep,size_bytes,seconds,wire_bytes,hash_ok
+zip,10,stock,1,18750000,15.85,37567865,true
+zip,10,adaptive,1,18750000,15.73,37569923,true
+zip,50,stock,1,93750000,15.57,187769296,true
+zip,50,adaptive,1,93750000,15.51,187776471,true

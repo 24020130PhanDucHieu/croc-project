@@ -1,0 +1,5 @@
+kind,rate_mbps,mode,rep,size_bytes,seconds,wire_bytes,hash_ok
+text,10,stock,1,5242880,3.23,6278011,true
+text,10,adaptive,1,5242880,2.46,5183164,true
+random,10,stock,1,5242880,4.64,10517294,true
+random,10,adaptive,1,5242880,4.68,10518519,true
