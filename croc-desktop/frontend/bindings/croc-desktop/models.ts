@@ -910,6 +910,11 @@ export class runRecord {
      * throttle or comparison bandwidth; 0 = none
      */
     "rateLimitMbps"?: number;
+
+    /**
+     * relay the transfer went through
+     */
+    "relay"?: string;
     "durationMs": number;
     "mbps": number;
     "rawBytes": number;
@@ -987,21 +992,21 @@ export class runRecord {
      */
     static createFrom($$source: any = {}): runRecord {
         const $$createField6_0 = $$createType2;
-        const $$createField14_0 = $$createType4;
-        const $$createField15_0 = $$createType23;
-        const $$createField16_0 = $$createType30;
+        const $$createField15_0 = $$createType4;
+        const $$createField16_0 = $$createType23;
+        const $$createField17_0 = $$createType30;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("technique" in $$parsedSource) {
             $$parsedSource["technique"] = $$createField6_0($$parsedSource["technique"]);
         }
         if ("codecMix" in $$parsedSource) {
-            $$parsedSource["codecMix"] = $$createField14_0($$parsedSource["codecMix"]);
+            $$parsedSource["codecMix"] = $$createField15_0($$parsedSource["codecMix"]);
         }
         if ("series" in $$parsedSource) {
-            $$parsedSource["series"] = $$createField15_0($$parsedSource["series"]);
+            $$parsedSource["series"] = $$createField16_0($$parsedSource["series"]);
         }
         if ("decisions" in $$parsedSource) {
-            $$parsedSource["decisions"] = $$createField16_0($$parsedSource["decisions"]);
+            $$parsedSource["decisions"] = $$createField17_0($$parsedSource["decisions"]);
         }
         return new runRecord($$parsedSource as Partial<runRecord>);
     }
@@ -1086,6 +1091,70 @@ export class tailnetState {
     static createFrom($$source: any = {}): tailnetState {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new tailnetState($$parsedSource as Partial<tailnetState>);
+    }
+}
+
+/**
+ * techniqueAdvice is what the Send tab shows and applies.
+ */
+export class techniqueAdvice {
+    "tech": croc$0.Technique;
+
+    /**
+     * incompressible | light | compressible | tiny | unknown
+     */
+    "class": string;
+    "reason": string;
+
+    /**
+     * 0 when unknown
+     */
+    "linkMBps": number;
+
+    /**
+     * filled in by the caller
+     */
+    "linkSource": string;
+    "sampleRatio": number;
+    "entropy": number;
+
+    /** Creates a new techniqueAdvice instance. */
+    constructor($$source: Partial<techniqueAdvice> = {}) {
+        if (!("tech" in $$source)) {
+            this["tech"] = (new croc$0.Technique());
+        }
+        if (!("class" in $$source)) {
+            this["class"] = "";
+        }
+        if (!("reason" in $$source)) {
+            this["reason"] = "";
+        }
+        if (!("linkMBps" in $$source)) {
+            this["linkMBps"] = 0;
+        }
+        if (!("linkSource" in $$source)) {
+            this["linkSource"] = "";
+        }
+        if (!("sampleRatio" in $$source)) {
+            this["sampleRatio"] = 0;
+        }
+        if (!("entropy" in $$source)) {
+            this["entropy"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new techniqueAdvice instance from a string or object.
+     */
+    static createFrom($$source: any = {}): techniqueAdvice {
+        const $$createField0_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tech" in $$parsedSource) {
+            $$parsedSource["tech"] = $$createField0_0($$parsedSource["tech"]);
+        }
+        return new techniqueAdvice($$parsedSource as Partial<techniqueAdvice>);
     }
 }
 

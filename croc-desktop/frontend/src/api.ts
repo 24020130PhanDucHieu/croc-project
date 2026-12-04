@@ -38,6 +38,7 @@ type WailsApp = {
   GetRecordedBenchmarks(): Promise<RecordedBenchmarks>;
   StartSendWith(paths: string[], tech: Technique): Promise<string>;
   GetTechniquePresets(): Promise<TechniquePreset[]>;
+  AnalyzeForTechnique(paths: string[]): Promise<TechniqueAdvice>;
   GetLastTechnique(): Promise<Technique>;
   RunCompare(
     paths: string[],
@@ -267,6 +268,7 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
       zstdBest: true,
       pipeline: false,
     });
+  previewStub.AnalyzeForTechnique = (paths: string[]) => Promise.resolve(previewAdvice(paths));
   previewStub.GetTechniquePresets = () =>
     Promise.resolve([
       {
@@ -726,6 +728,72 @@ export interface Technique {
   backoff: boolean;
   zstdBest: boolean;
   pipeline: boolean;
+}
+
+/** what the backend recommends for the files about to be sent */
+export interface TechniqueAdvice {
+  tech: Technique;
+  class: "incompressible" | "light" | "compressible" | "tiny" | "unknown";
+  reason: string;
+  linkMBps: number;
+  linkSource: string;
+  sampleRatio: number;
+  entropy: number;
+}
+
+const FULL_TECH: Technique = {
+  adaptive: true,
+  entropySkip: true,
+  backoff: true,
+  zstdBest: true,
+  pipeline: false,
+};
+
+/** Preview-only guess by file extension; the real analysis samples the data. */
+function previewAdvice(paths: string[]): TechniqueAdvice {
+  const ext = (paths[0] ?? "").split(".").pop()?.toLowerCase() ?? "";
+  const make = (
+    cls: TechniqueAdvice["class"],
+    zstdBest: boolean,
+    reason: string,
+    ratio: number,
+    entropy: number
+  ): TechniqueAdvice => ({
+    tech: { ...FULL_TECH, zstdBest },
+    class: cls,
+    reason,
+    linkMBps: 0,
+    linkSource: "chưa biết",
+    sampleRatio: ratio,
+    entropy,
+  });
+  if (paths.length === 0)
+    return make("unknown", true, "Chưa chọn file: dùng cấu hình mặc định.", 1, 0);
+  if (["log", "json", "csv", "sql", "html", "go", "txt"].includes(ext))
+    return make(
+      "compressible",
+      true,
+      "Dữ liệu nén tốt (S2 còn ~30%, zstd mạnh còn ~20%). Chưa biết băng thông: bật đủ kỹ thuật vì thiệt hại tối đa nhỏ nhất.",
+      0.2,
+      5
+    );
+  if (["zip", "7z", "mp4", "jpg", "jpeg", "png", "mp3", "gz"].includes(ext))
+    return make(
+      "incompressible",
+      false,
+      "Dữ liệu gần như không nén được (entropy 7.9 bit/byte): bỏ nén mạnh để khỏi tốn CPU.",
+      1,
+      7.9
+    );
+  if (["wav", "bmp"].includes(ext))
+    return make(
+      "light",
+      false,
+      "Dữ liệu nén được ít (S2 còn ~100%, zstd mạnh còn ~93%): tắt zstd mạnh để đỡ tốn CPU.",
+      0.93,
+      7.3
+    );
+  return make("unknown", true, "Không nhận ra loại file: dùng cấu hình mặc định.", 1, 0);
 }
 
 export interface TechniquePreset {

@@ -20,6 +20,19 @@ import * as croc$0 from "../github.com/schollz/croc/v11/src/croc/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AnalyzeForTechnique looks at the files about to be sent and recommends the
+ * technique set expected to move them fastest: it samples the data, estimates
+ * the link, applies the cost model, then lets earlier real transfers of the
+ * same kind of file through the same relay overrule it when they clearly
+ * disagree. It never returns an error: a failed analysis yields the defaults.
+ */
+export function AnalyzeForTechnique(paths: string[]): $CancellablePromise<$models.techniqueAdvice> {
+    return $Call.ByID(4073888648, paths).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * CancelBenchmark stops a running in-app benchmark.
  */
 export function CancelBenchmark(): $CancellablePromise<void> {
@@ -101,7 +114,7 @@ export function ExportRunsReport(ids: string[]): $CancellablePromise<string> {
  */
 export function GetAppInfo(): $CancellablePromise<$models.AppInfo> {
     return $Call.ByID(713661858).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -111,7 +124,7 @@ export function GetAppInfo(): $CancellablePromise<$models.AppInfo> {
  */
 export function GetControllerConfig(): $CancellablePromise<$models.controllerFacts> {
     return $Call.ByID(1115338961).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -132,7 +145,7 @@ export function GetFileDataURL(path: string): $CancellablePromise<string> {
  */
 export function GetHistory(): $CancellablePromise<$models.historyItem[]> {
     return $Call.ByID(210907985).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType4($result);
     });
 }
 
@@ -142,7 +155,7 @@ export function GetHistory(): $CancellablePromise<$models.historyItem[]> {
  */
 export function GetLanAddresses(): $CancellablePromise<string[]> {
     return $Call.ByID(4293132954).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -151,7 +164,7 @@ export function GetLanAddresses(): $CancellablePromise<string[]> {
  */
 export function GetLastTechnique(): $CancellablePromise<croc$0.Technique> {
     return $Call.ByID(4198354359).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType6($result);
     });
 }
 
@@ -160,7 +173,7 @@ export function GetLastTechnique(): $CancellablePromise<croc$0.Technique> {
  */
 export function GetLogs(): $CancellablePromise<$models.logEntry[]> {
     return $Call.ByID(1743981476).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -169,7 +182,7 @@ export function GetLogs(): $CancellablePromise<$models.logEntry[]> {
  */
 export function GetMonitorReport(): $CancellablePromise<$models.monitorReport | null> {
     return $Call.ByID(1131508097).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType10($result);
     });
 }
 
@@ -178,7 +191,7 @@ export function GetMonitorReport(): $CancellablePromise<$models.monitorReport | 
  */
 export function GetProtocolFacts(): $CancellablePromise<$models.protocolFacts> {
     return $Call.ByID(2907631138).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
@@ -195,13 +208,13 @@ export function GetQrPng(text: string): $CancellablePromise<string> {
  */
 export function GetRecordedBenchmarks(): $CancellablePromise<$models.recordedBenchmarks> {
     return $Call.ByID(1368694271).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
 export function GetRelayState(): $CancellablePromise<$models.relayState> {
     return $Call.ByID(1631671617).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -210,19 +223,19 @@ export function GetRelayState(): $CancellablePromise<$models.relayState> {
  */
 export function GetRun(id: string): $CancellablePromise<$models.runRecord | null> {
     return $Call.ByID(3250593096, id).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
 export function GetSettings(): $CancellablePromise<$models.Settings> {
     return $Call.ByID(2554697378).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
 export function GetTailnetState(): $CancellablePromise<$models.tailnetState> {
     return $Call.ByID(2662875037).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -231,7 +244,7 @@ export function GetTailnetState(): $CancellablePromise<$models.tailnetState> {
  */
 export function GetTechniquePresets(): $CancellablePromise<$models.techniquePreset[]> {
     return $Call.ByID(3422255337).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType19($result);
     });
 }
 
@@ -248,7 +261,7 @@ export function IsTransferRunning(): $CancellablePromise<boolean> {
  */
 export function ListRuns(): $CancellablePromise<$models.runRecord[]> {
     return $Call.ByID(288654559).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType20($result);
     });
 }
 
@@ -273,7 +286,7 @@ export function OpenExportFolder(): $CancellablePromise<void> {
  */
 export function PathsIsDir(paths: string[]): $CancellablePromise<string[]> {
     return $Call.ByID(2780421882, paths).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -283,7 +296,7 @@ export function PickDirectory(): $CancellablePromise<string> {
 
 export function PickFiles(): $CancellablePromise<string[]> {
     return $Call.ByID(4162647679).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -383,23 +396,24 @@ export function TailnetDisconnect(): $CancellablePromise<void> {
 }
 
 // Private type creation functions
-const $$createType0 = $models.AppInfo.createFrom;
-const $$createType1 = $models.controllerFacts.createFrom;
-const $$createType2 = $models.historyItem.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = $Create.Array($Create.Any);
-const $$createType5 = croc$0.Technique.createFrom;
-const $$createType6 = $models.logEntry.createFrom;
-const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = $models.monitorReport.createFrom;
-const $$createType9 = $Create.Nullable($$createType8);
-const $$createType10 = $models.protocolFacts.createFrom;
-const $$createType11 = $models.recordedBenchmarks.createFrom;
-const $$createType12 = $models.relayState.createFrom;
-const $$createType13 = $models.runRecord.createFrom;
-const $$createType14 = $Create.Nullable($$createType13);
-const $$createType15 = $models.Settings.createFrom;
-const $$createType16 = $models.tailnetState.createFrom;
-const $$createType17 = $models.techniquePreset.createFrom;
-const $$createType18 = $Create.Array($$createType17);
-const $$createType19 = $Create.Array($$createType13);
+const $$createType0 = $models.techniqueAdvice.createFrom;
+const $$createType1 = $models.AppInfo.createFrom;
+const $$createType2 = $models.controllerFacts.createFrom;
+const $$createType3 = $models.historyItem.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $Create.Array($Create.Any);
+const $$createType6 = croc$0.Technique.createFrom;
+const $$createType7 = $models.logEntry.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = $models.monitorReport.createFrom;
+const $$createType10 = $Create.Nullable($$createType9);
+const $$createType11 = $models.protocolFacts.createFrom;
+const $$createType12 = $models.recordedBenchmarks.createFrom;
+const $$createType13 = $models.relayState.createFrom;
+const $$createType14 = $models.runRecord.createFrom;
+const $$createType15 = $Create.Nullable($$createType14);
+const $$createType16 = $models.Settings.createFrom;
+const $$createType17 = $models.tailnetState.createFrom;
+const $$createType18 = $models.techniquePreset.createFrom;
+const $$createType19 = $Create.Array($$createType18);
+const $$createType20 = $Create.Array($$createType14);
