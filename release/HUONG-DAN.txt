@@ -12,7 +12,8 @@ CROC-DESKTOP - CHAY TREN MAY KHAC
      nhap dia chi do, dung cung mat khau relay, bam Luu.
 
 3) Gui file:  tab "Gui" -> chon file -> chon "Ky thuat dung cho lan truyen nay"
-   (hoac bo san: Toi uu / croc goc / Chi S2) -> bam Gui. Ma hien ra, doc cho nguoi nhan.
+   (mac dinh la "Tu dong": app phan tich file va toc do duong truyen roi tu chon;
+   hoac bo san: Toi uu / croc goc / Chi S2) -> bam Gui. Ma hien ra, doc cho nguoi nhan.
    Trong luc gui, ngay trong tab Gui ban thay: toc do thoi gian thuc, duong truyen,
    tung chunk (codec, byte truoc/sau, entropy), bo dieu khien va cac quyet dinh.
 
