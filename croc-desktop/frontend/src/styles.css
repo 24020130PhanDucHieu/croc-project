@@ -2080,7 +2080,8 @@ input[type="checkbox"] {
 
 .lit-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  /* wide enough for five bar groups without a scrollbar, so it stacks in a normal window */
+  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
   gap: var(--space-lg);
 }
 

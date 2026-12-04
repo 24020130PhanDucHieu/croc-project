@@ -51,7 +51,6 @@ function RecordedSection({ data }: { data: RecordedBenchmarks }) {
       <section className="card">
         <header className="panel-head">
           <h3 className="panel-title">{t("bench.recordedTitle")}</h3>
-          <span className="badge">{t("bench.measured")}</span>
         </header>
         <p className="hint">{t("bench.recordedHint")}</p>
         <SpeedupChart
@@ -110,7 +109,6 @@ function RecordedSection({ data }: { data: RecordedBenchmarks }) {
       <section className="card">
         <header className="panel-head">
           <h3 className="panel-title">{t("bench.litTitle")}</h3>
-          <span className="badge">{t("bench.measured")}</span>
         </header>
         <p className="hint">{t("bench.litHint")}</p>
         <div className="lit-grid">
@@ -197,7 +195,7 @@ function RunSection({ bench }: { bench: BenchmarkModel }) {
         </label>
       </div>
       <p className="hint">{t("bench.estimate", { s: Math.round((size * 8 * 2) / rate) + 4 })}</p>
-      <div className="btn-row">
+      <div className="btn-row btn-row-start">
         {running ? (
           <button className="btn btn-ghost" onClick={bench.cancel}>
             {t("common.cancel")}
