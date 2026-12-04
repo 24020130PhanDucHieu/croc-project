@@ -152,3 +152,16 @@ func TestValidThrottle(t *testing.T) {
 		}
 	}
 }
+
+// A fresh install must send at the full speed of the link: the upload limit
+// counts the original bytes, so a preset limit would also hide what
+// compression gains.
+func TestFreshSettingsHaveNoUploadLimit(t *testing.T) {
+	t.Setenv("CROC_CONFIG_DIR", t.TempDir())
+	if got := loadSettings().ThrottleUpload; got != "" {
+		t.Errorf("fresh settings carry an upload limit %q, want none", got)
+	}
+	if got := defaultSettings().ThrottleUpload; got != "" {
+		t.Errorf("default settings carry an upload limit %q, want none", got)
+	}
+}
