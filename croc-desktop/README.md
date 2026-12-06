@@ -424,6 +424,11 @@ The tag is the single source of truth for the version: it is injected into
 the binary, the macOS bundle plist, the Windows resources, and the MSI at
 build time — no version files need manual bumps.
 
+**Local Windows build** (no tag, no CI): `powershell -File scriptselease.ps1 -Version 0.4.0`
+builds the frontend and the production exe into `../release/`, starts it for a few
+seconds and checks the version is inside the binary. It refuses to run on a dirty
+working tree (`-AllowDirty` overrides) and never commits or pushes.
+
 **How it works (short):** the app depends on a croc fork with a hooks layer so
 progress and prompts are events in the UI, not a spawned CLI. See `go.mod`
 `replace` for the pin.
