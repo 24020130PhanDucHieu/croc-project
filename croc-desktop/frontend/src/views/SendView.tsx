@@ -3,6 +3,7 @@ import { App as Backend, formatBytes, onEvent } from "../api";
 import { TransferModel } from "../useTransfer";
 import { useT } from "../i18n";
 import { StartBusyError, startRecovering } from "../startRecovering";
+import { isLocalRelayError, switchToPublicRelay } from "../relayError";
 import ActionBar from "../components/ActionBar";
 import DropZone from "../components/DropZone";
 import CodeDisplay from "../components/CodeDisplay";
@@ -70,6 +71,7 @@ export default function SendView({
   }, [auto, paths]);
   const [text, setText] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
+  const [relayDown, setRelayDown] = useState(false);
   const [starting, setStarting] = useState(false);
   const t = useT();
 
@@ -107,6 +109,7 @@ export default function SendView({
 
   const start = async () => {
     setStartError(null);
+    setRelayDown(false);
     setStarting(true);
     try {
       // nothing on screen but the backend still busy = a leftover transfer
@@ -120,7 +123,12 @@ export default function SendView({
       );
       transfer.begin("send", code);
     } catch (e) {
-      setStartError(e instanceof StartBusyError ? t("start.busy") : errMsg(e));
+      if (isLocalRelayError(e)) {
+        setRelayDown(true);
+        setStartError(t("relay.localDown"));
+      } else {
+        setStartError(e instanceof StartBusyError ? t("start.busy") : errMsg(e));
+      }
     } finally {
       setStarting(false);
     }
@@ -254,6 +262,24 @@ export default function SendView({
       {mode === "files" && <ComparePanel paths={paths} />}
 
       {startError && <p className="error-text">{startError}</p>}
+      {relayDown && (
+        <div className="btn-row btn-row-start">
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={async () => {
+              try {
+                await switchToPublicRelay(Backend);
+                setRelayDown(false);
+                setStartError(t("relay.switched"));
+              } catch (e) {
+                setStartError(errMsg(e));
+              }
+            }}
+          >
+            {t("relay.usePublic")}
+          </button>
+        </div>
+      )}
 
       <ActionBar
         hint={

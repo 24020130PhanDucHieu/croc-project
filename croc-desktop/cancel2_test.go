@@ -19,7 +19,7 @@ func TestCancelWhileWaitingRelayUnreachable(t *testing.T) {
 	}
 
 	sender, senderLog := newTestAppDefault()
-	sender.settings.RelayAddress = "127.0.0.1:1" // nothing listening
+	sender.settings.RelayAddress = "10.255.255.1:9009" // unroutable: the dial hangs (a dead loopback relay now fails fast, see relay_preflight_test.go)
 	sender.settings.RelayAddress6 = ""
 
 	if _, err := sender.StartSend([]string{src}); err != nil {

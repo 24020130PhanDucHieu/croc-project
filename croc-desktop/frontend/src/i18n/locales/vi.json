@@ -564,5 +564,8 @@
   "topo.peer": "Máy bên kia",
   "topo.relay": "Relay",
   "topo.title": "Đường truyền",
-  "topo.you": "Máy này"
+  "topo.you": "Máy này",
+  "relay.localDown": "Relay nội bộ trên máy này chưa chạy nên không có ai để kết nối. Hãy bật relay ở tab Relay, hoặc dùng relay công cộng.",
+  "relay.usePublic": "Dùng relay công cộng",
+  "relay.switched": "Đã chuyển sang relay công cộng. Bấm lại để tiếp tục."
 }

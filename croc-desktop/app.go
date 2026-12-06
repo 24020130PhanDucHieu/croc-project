@@ -199,7 +199,22 @@ func (a *App) StartSendText(text string) (string, error) {
 	return code, err
 }
 
+// relayPreflight fails fast when the configured relay is on this machine but
+// not running, instead of letting the transfer time out.
+func (a *App) relayPreflight() error {
+	a.settingsMu.Lock()
+	addr := a.settings.RelayAddress
+	a.settingsMu.Unlock()
+	return checkRelayReachable(addr)
+}
+
 func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *croc.Technique) (string, error) {
+	if err := a.relayPreflight(); err != nil {
+		if cleanup != nil {
+			cleanup()
+		}
+		return "", err
+	}
 	ctx, err := a.tm.tryStart(true)
 	if err != nil {
 		return "", err
@@ -278,6 +293,9 @@ func (a *App) StartReceive(code string, outDir string) error {
 		return err
 	}
 	if err := os.MkdirAll(absDir, 0o755); err != nil {
+		return err
+	}
+	if err := a.relayPreflight(); err != nil {
 		return err
 	}
 	ctx, err := a.tm.tryStart(false)

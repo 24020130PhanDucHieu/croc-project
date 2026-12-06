@@ -3,6 +3,7 @@ import { App as Backend, copyToClipboard, Settings } from "../api";
 import { TransferModel } from "../useTransfer";
 import { useT } from "../i18n";
 import { StartBusyError, startRecovering } from "../startRecovering";
+import { isLocalRelayError, switchToPublicRelay } from "../relayError";
 import ActionBar from "../components/ActionBar";
 import { FileRow } from "../components/FileRow";
 import CameraScan from "../components/CameraScan";
@@ -24,6 +25,7 @@ export default function ReceiveView({
   const [code, setCode] = useState("");
   const [outDir, setOutDir] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
+  const [relayDown, setRelayDown] = useState(false);
   const [starting, setStarting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [imgMsg, setImgMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -151,6 +153,7 @@ export default function ReceiveView({
 
   const start = async () => {
     setStartError(null);
+    setRelayDown(false);
     setStarting(true);
     try {
       // accept anything pasteable: bare code, "croc <code>", "CROC_SECRET=…",
@@ -168,7 +171,12 @@ export default function ReceiveView({
       );
       transfer.begin("receive", "");
     } catch (e) {
-      setStartError(e instanceof StartBusyError ? t("start.busy") : errMsg(e));
+      if (isLocalRelayError(e)) {
+        setRelayDown(true);
+        setStartError(t("relay.localDown"));
+      } else {
+        setStartError(e instanceof StartBusyError ? t("start.busy") : errMsg(e));
+      }
     } finally {
       setStarting(false);
     }
@@ -317,6 +325,24 @@ export default function ReceiveView({
       </label>
 
       {startError && <p className="error-text">{startError}</p>}
+      {relayDown && (
+        <div className="btn-row btn-row-start">
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={async () => {
+              try {
+                await switchToPublicRelay(Backend);
+                setRelayDown(false);
+                setStartError(t("relay.switched"));
+              } catch (e) {
+                setStartError(errMsg(e));
+              }
+            }}
+          >
+            {t("relay.usePublic")}
+          </button>
+        </div>
+      )}
 
       <ActionBar
         hint={!starting && code.trim().length < 6 ? t("action.needCode") : undefined}
