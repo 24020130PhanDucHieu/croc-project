@@ -77,18 +77,32 @@ func TestCancelWhileTransferring(t *testing.T) {
 
 	// the sender must also terminate (error or cancelled), not hang
 	deadline := time.After(60 * time.Second)
+wait:
 	for {
 		select {
 		case <-senderLog.errs:
-			return
+			break wait
 		case <-senderLog.done:
-			return
+			break wait
 		case s := <-senderLog.states:
 			if s == "cancelled" {
-				return
+				break wait
 			}
 		case <-deadline:
 			t.Fatal("sender did not terminate after receiver cancelled")
 		}
+	}
+	// a cancelled transfer must let go of the source file: on Windows it cannot
+	// be deleted while another handle is open, so deleting it proves the release
+	released := false
+	for i := 0; i < 100 && !released; i++ {
+		if err := os.Remove(src); err == nil || os.IsNotExist(err) {
+			released = true
+		} else {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	if !released {
+		t.Fatal("the source file is still held open 10 s after the transfer was cancelled")
 	}
 }

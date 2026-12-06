@@ -860,6 +860,18 @@ func (c *Client) closeAttempt() {
 	}
 }
 
+// closeSendFile releases the source file of the file being sent. closeAttempt only
+// does this before a reconnect, so without it a cancelled send kept the file
+// open (and undeletable on Windows) until the process exited.
+func (c *Client) closeSendFile() {
+	if c.fread != nil {
+		if err := c.fread.Close(); err != nil {
+			log.Tracef("closing current send file: %v", err)
+		}
+		c.fread = nil
+	}
+}
+
 func (c *Client) resetForReconnectAttempt(attempt int) error {
 	log.Debugf("resetting transfer state for reconnect attempt %d", attempt)
 	if c.nextReconnectRoom == "" {
@@ -1904,6 +1916,7 @@ func (c *Client) Send(filesInfo []FileInfo, emptyFoldersToTransfer []FileInfo, t
 	go c.stop.done()
 	defer c.stop.Cancel()
 	defer c.closeTailcatBundle()
+	defer c.closeSendFile() // a cancelled or failed send must not keep the source file open
 	c.EmptyFoldersToTransfer = emptyFoldersToTransfer
 	c.TotalNumberFolders = totalNumberFolders
 	c.TotalNumberOfContents = len(filesInfo)
