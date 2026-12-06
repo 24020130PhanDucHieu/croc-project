@@ -599,7 +599,8 @@ export interface TailnetState {
   error: string;
 }
 
-export type TransferStateName = "connecting" | "waiting" | "transferring" | "cancelled";
+export type TransferStateName =
+  "tailnet-warming" | "connecting" | "waiting" | "transferring" | "cancelled";
 
 // Subscribe to a backend event; returns an unsubscribe function.
 // v3 delivers a WailsEvent object; we unwrap .data for callers.

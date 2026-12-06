@@ -31,6 +31,8 @@ export interface TransferModel {
   samples: Sample[];
   /** last progress event with stats; kept after done for the summary */
   lastStats: ProgressPayload | null;
+  /** connecting, while the tailnet path is still being brought up */
+  warming: boolean;
   begin: (direction: Direction, code: string) => void;
   clearAccept: () => void;
   clearOverwrite: () => void;
@@ -49,6 +51,7 @@ interface TransferData {
   error: string | null;
   samples: Sample[];
   lastStats: ProgressPayload | null;
+  warming: boolean;
 }
 
 export const initialTransfer: TransferData = {
@@ -63,6 +66,7 @@ export const initialTransfer: TransferData = {
   error: null,
   samples: [],
   lastStats: null,
+  warming: false,
 };
 
 // toSample turns a progress event into a panel sample. Bytes done accumulate
@@ -114,6 +118,16 @@ export function beginTransfer(
   return { ...prev, direction, code };
 }
 
+/**
+ * applyState folds a backend state into the model. "tailnet-warming" is shown
+ * as a flavour of connecting (a flag), so every place that reasons about the
+ * phase keeps working unchanged.
+ */
+export function applyState(prev: TransferData, state: TransferStateName): TransferData {
+  if (state === "tailnet-warming") return { ...prev, phase: "connecting", warming: true };
+  return { ...prev, phase: state, warming: false };
+}
+
 // useTransfer subscribes to the backend transfer events once, at the app
 // root. Only one transfer can run at a time, so this is a single global
 // model shared by the Send and Receive views.
@@ -122,9 +136,7 @@ export function useTransfer(): TransferModel {
 
   useEffect(() => {
     const offs = [
-      onEvent<TransferStateName>("transfer:state", (state) =>
-        setT((p) => ({ ...p, phase: state }))
-      ),
+      onEvent<TransferStateName>("transfer:state", (state) => setT((p) => applyState(p, state))),
       onEvent<ProgressPayload>("transfer:progress", (progress) =>
         setT((p) => ({
           ...p,

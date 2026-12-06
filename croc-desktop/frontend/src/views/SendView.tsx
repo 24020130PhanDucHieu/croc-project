@@ -342,7 +342,11 @@ export function StatusCard({
 
   return (
     <div className="card">
-      {transfer.phase === "connecting" && <p className="status pulse">{t("status.connecting")}</p>}
+      {transfer.phase === "connecting" && (
+        <p className="status pulse">
+          {transfer.warming ? t("status.tailnetWarming") : t("status.connecting")}
+        </p>
+      )}
       {transfer.phase === "waiting" && (
         <p className="status pulse">
           {transfer.direction === "send" ? t("status.waitingSend") : t("status.waitingReceive")}

@@ -271,6 +271,46 @@ func (m *tailnetManager) reconnectIfSaved() bool {
 	return true
 }
 
+// warmAttempt is how long one warm-up dial may take; a var for tests.
+var warmAttempt = 10 * time.Second
+
+// tailnetWarmBudget is how long a transfer waits for a cold tailnet path.
+const tailnetWarmBudget = 40 * time.Second
+
+// warm dials addr through the embedded node until a connection succeeds, the
+// budget runs out or ctx ends. A cold path takes ~25 s to come up; doing it
+// here (visible, cancellable) keeps croc's own relay dial from absorbing it.
+func (m *tailnetManager) warm(ctx context.Context, addr string, budget time.Duration) error {
+	m.mu.Lock()
+	node := m.node
+	m.mu.Unlock()
+	if node == nil {
+		return errors.New("tailnet is not connected")
+	}
+	deadline := time.Now().Add(budget)
+	for {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return fmt.Errorf("tailnet path to %s did not come up within %s", addr, budget)
+		}
+		attempt := warmAttempt
+		if remaining < attempt {
+			attempt = remaining
+		}
+		actx, cancel := context.WithTimeout(ctx, attempt)
+		conn, err := node.Dial(actx, "tcp", addr)
+		cancel()
+		if err == nil {
+			_ = conn.Close()
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
 // routeFor returns the local SOCKS5 address a transfer to relayAddr should
 // use, or "" when the relay is not on the tailnet (or the tailnet is down).
 func (m *tailnetManager) routeFor(relayAddr string) string {

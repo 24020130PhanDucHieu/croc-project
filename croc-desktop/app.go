@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -264,7 +265,9 @@ func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *c
 	} else {
 		a.logInfo("transfer", "sending %d item(s), code %s", len(paths), opts.SharedSecret)
 	}
+	warmAddr := a.tailnetWarmTarget()
 	go func() {
+		a.warmTailnet(ctx, warmAddr)
 		err := cr.Send(filesInfo, emptyFolders, totalFolders)
 		if cleanup != nil {
 			cleanup()
@@ -326,12 +329,45 @@ func (a *App) StartReceive(code string, outDir string) error {
 		a.tm.reset()
 		return err
 	}
+	warmAddr := a.tailnetWarmTarget()
 	go func() {
+		a.warmTailnet(ctx, warmAddr)
 		err := cr.Receive()
 		_ = os.Chdir(oldWd)
 		a.tm.finish(err)
 	}()
 	return nil
+}
+
+// tailnetWarmTarget returns the relay address (host:port) to warm up when the
+// transfer will go over the tailnet, or "" when no warm-up is needed.
+func (a *App) tailnetWarmTarget() string {
+	a.settingsMu.Lock()
+	addr := a.settings.RelayAddress
+	a.settingsMu.Unlock()
+	if a.tn.routeFor(addr) == "" {
+		return ""
+	}
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		addr = net.JoinHostPort(strings.Trim(addr, "[]"), "9009")
+	}
+	return addr
+}
+
+// warmTailnet brings the tailnet path up before croc dials, announcing it as
+// its own state. It never fails the transfer: a path that stays cold is left
+// to croc, which reports the real error.
+func (a *App) warmTailnet(ctx context.Context, addr string) {
+	if addr == "" {
+		return
+	}
+	a.tm.mu.Lock()
+	a.tm.stopWatchdogLocked() // the warm-up has its own budget
+	a.tm.mu.Unlock()
+	a.tm.emitEvent(eventState, "tailnet-warming")
+	if err := a.tn.warm(ctx, addr, tailnetWarmBudget); err != nil && ctx.Err() == nil {
+		a.logWarn("tailnet", "warm-up: %s", err)
+	}
 }
 
 func (a *App) CancelTransfer() {

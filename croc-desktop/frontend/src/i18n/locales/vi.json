@@ -567,5 +567,6 @@
   "topo.you": "Máy này",
   "relay.localDown": "Relay nội bộ trên máy này chưa chạy nên không có ai để kết nối. Hãy bật relay ở tab Relay, hoặc dùng relay công cộng.",
   "relay.usePublic": "Dùng relay công cộng",
-  "relay.switched": "Đã chuyển sang relay công cộng. Bấm lại để tiếp tục."
+  "relay.switched": "Đã chuyển sang relay công cộng. Bấm lại để tiếp tục.",
+  "status.tailnetWarming": "Đang thiết lập đường Tailnet… (lần đầu có thể mất khoảng 30 giây)"
 }

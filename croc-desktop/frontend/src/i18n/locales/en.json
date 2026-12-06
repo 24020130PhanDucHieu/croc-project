@@ -567,5 +567,6 @@
   "topo.you": "This device",
   "relay.localDown": "The relay on this machine is not running, so there is nothing to connect to. Start it in the Relay tab, or use the public relay.",
   "relay.usePublic": "Use the public relay",
-  "relay.switched": "Switched to the public relay. Press the button again to continue."
+  "relay.switched": "Switched to the public relay. Press the button again to continue.",
+  "status.tailnetWarming": "Setting up the Tailnet path… (the first time can take about 30 seconds)"
 }
