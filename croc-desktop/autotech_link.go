@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"math/bits"
 	"path/filepath"
 	"sort"
@@ -12,6 +13,9 @@ const (
 	linkMinDurationMs  = 1000    // shorter runs are dominated by start-up
 	linkMinWireBytes   = 1 << 20 // and so are runs that moved very little
 	historyMinGain     = 0.10    // a gap inside the noise proves nothing
+
+	linkMedianMinWire = 4 << 20 // a run must move this much to enter the median
+	linkMinRuns       = 3       // fewer runs than this: take the fastest, not the median
 )
 
 // relayKey names the relay the next transfer will use, as run records do.
@@ -23,15 +27,14 @@ func relayKey(s Settings) string {
 	return r
 }
 
-// estimateLink guesses the link speed in MB/s for the next transfer:
-//  1. the upload limit set in Settings, which is a ceiling the user chose;
-//  2. else the fastest of the last few unthrottled transfers through the same
-//     relay, because a measured speed can only be at or below the real link;
-//  3. else unknown.
+// estimateLink guesses the wire speed in MB/s of the link the next transfer
+// will use, from earlier unthrottled transfers through the same relay: the
+// median of the last few that moved enough data to be meaningful. With fewer
+// than linkMinRuns of them it falls back to the fastest, because a measured
+// speed can only be at or below the real link. The upload limit is NOT a link
+// speed (croc counts it on the raw bytes before compression) and is handled by
+// limitMBps and decideWithLimit instead.
 func estimateLink(s Settings, runs []runRecord) (mbps float64, source string, known bool) {
-	if limit := parseThrottleMbps(s.ThrottleUpload); limit > 0 {
-		return limit / 8, "giới hạn upload", true // parseThrottleMbps is in Mbit/s
-	}
 	relay := relayKey(s)
 	if relay == "" {
 		return 0, "chưa biết", false
@@ -51,12 +54,33 @@ func estimateLink(s Settings, runs []runRecord) (mbps float64, source string, kn
 	if len(usable) > linkRunsConsidered {
 		usable = usable[:linkRunsConsidered]
 	}
+	speed := func(r runRecord) float64 { return float64(r.WireBytes) / (float64(r.DurationMs) / 1000) / 1e6 }
+	var big []float64 // runs long enough that start-up does not dominate
+	var fastest float64
 	for _, r := range usable {
-		if v := float64(r.WireBytes) / (float64(r.DurationMs) / 1000) / 1e6; v > mbps {
-			mbps = v
+		v := speed(r)
+		fastest = math.Max(fastest, v)
+		if r.WireBytes >= linkMedianMinWire {
+			big = append(big, v)
 		}
 	}
-	return mbps, "lần gửi trước", true
+	if len(big) < linkMinRuns {
+		return fastest, "lần gửi trước", true
+	}
+	sort.Float64s(big)
+	mid := len(big) / 2
+	if len(big)%2 == 0 {
+		return (big[mid-1] + big[mid]) / 2, "trung vị các lần gửi trước", true
+	}
+	return big[mid], "trung vị các lần gửi trước", true
+}
+
+// limitMBps is the upload limit in raw MB/s, 0 when none is set.
+func limitMBps(s Settings) float64 {
+	if l := parseThrottleMbps(s.ThrottleUpload); l > 0 {
+		return l / 8 // parseThrottleMbps is in Mbit/s
+	}
+	return 0
 }
 
 // sizeBucket groups sizes by their order of magnitude (powers of two of MiB).

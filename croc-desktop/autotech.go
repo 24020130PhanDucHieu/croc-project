@@ -21,6 +21,17 @@ func fallbackAdvice(reason string) techniqueAdvice {
 // same kind of file through the same relay overrule it when they clearly
 // disagree. It never returns an error: a failed analysis yields the defaults.
 func (a *App) AnalyzeForTechnique(paths []string) techniqueAdvice {
+	return a.analyze(paths, nil)
+}
+
+// injectedLink replaces the history estimate; the evaluation harness uses it to
+// tell Auto the speed of its simulated link.
+type injectedLink struct {
+	mbps   float64
+	source string
+}
+
+func (a *App) analyze(paths []string, inject *injectedLink) techniqueAdvice {
 	if len(paths) == 0 {
 		return fallbackAdvice("Chưa chọn file: dùng cấu hình mặc định.")
 	}
@@ -38,9 +49,16 @@ func (a *App) AnalyzeForTechnique(paths []string) techniqueAdvice {
 	}
 
 	link, source, known := estimateLink(settings, runs)
-	advice := decideTechnique(sample, link, known)
+	limit := limitMBps(settings)
+	if inject != nil {
+		link, source, known, limit = inject.mbps, inject.source, inject.mbps > 0, 0
+	}
+	advice := decideWithLimit(sample, link, known, limit)
 	advice.LinkSource = source
-	if known {
+	if limit > 0 && advice.LinkMBps == 0 { // the limit decided, not a measured link
+		advice.LinkSource = "giới hạn upload (tính trên dữ liệu gốc)"
+	}
+	if known && advice.LinkMBps > 0 {
 		advice.Reason += fmt.Sprintf(" (băng thông lấy từ: %s)", source)
 	}
 

@@ -47,11 +47,11 @@ func autoFile(t *testing.T, name string, data []byte) string {
 
 func TestAnalyzeCompressibleFileFollowsTheLink(t *testing.T) {
 	p := autoFile(t, "a.log", logBytes(3<<20))
-	slow := newAutoApp(t, "128k").AnalyzeForTechnique([]string{p}) // ~0.13 MB/s
-	if slow.Class != "compressible" || !slow.Tech.ZstdBest || slow.LinkSource != "giới hạn upload" {
+	slow := newAutoApp(t, "").analyze([]string{p}, &injectedLink{0.128, "đường truyền giả lập"}) // ~0.13 MB/s
+	if slow.Class != "compressible" || !slow.Tech.ZstdBest || slow.LinkSource != "đường truyền giả lập" {
 		t.Fatalf("slow link: %+v", slow)
 	}
-	fast := newAutoApp(t, "100m").AnalyzeForTechnique([]string{p}) // 100 MB/s
+	fast := newAutoApp(t, "").analyze([]string{p}, &injectedLink{100, "đường truyền giả lập"}) // 100 MB/s
 	if fast.Tech.ZstdBest || !fast.Tech.Adaptive || fast.Reason == "" {
 		t.Fatalf("fast link: %+v", fast)
 	}
@@ -106,5 +106,33 @@ func TestAnalyzeIsQuick(t *testing.T) {
 	newAutoApp(t, "").AnalyzeForTechnique([]string{p})
 	if d := time.Since(start); d > 3*time.Second {
 		t.Fatalf("analysis took %v", d)
+	}
+}
+
+// An upload limit counts raw bytes, so while it binds compression cannot make
+// the transfer shorter: Auto picks the CPU-light set and says why.
+func TestAnalyzeUploadLimitIsNotTheLinkSpeed(t *testing.T) {
+	p := autoFile(t, "a.log", logBytes(3<<20))
+	a := newAutoApp(t, "128k").AnalyzeForTechnique([]string{p}) // 1 Mbit/s of raw data
+	if a.Tech.ZstdBest || !a.Tech.Adaptive {
+		t.Fatalf("a binding limit must select the cheap set: %+v", a)
+	}
+	if !strings.Contains(a.Reason, "dữ liệu gốc") || !strings.Contains(a.LinkSource, "dữ liệu gốc") {
+		t.Fatalf("the reason must say the limit counts raw data: %q / %q", a.Reason, a.LinkSource)
+	}
+}
+
+// With measured unthrottled history through the relay and a limit that does
+// not bind (the link is slower than limit x ratio), the history decides.
+func TestAnalyzeLimitAboveTheLinkLetsHistoryDecide(t *testing.T) {
+	a := newAutoApp(t, "100m") // 100 MB/s raw, far above the measured link
+	relay := relayKey(a.GetSettings())
+	for i := 1; i <= 3; i++ {
+		a.tm.runs.Add(run(i, 10, 10, func(r *runRecord) { r.Relay = relay })) // ~1 MB/s
+	}
+	p := autoFile(t, "a.log", logBytes(3<<20))
+	got := a.AnalyzeForTechnique([]string{p})
+	if !got.Tech.ZstdBest || got.LinkMBps <= 0 || strings.Contains(got.Reason, "dữ liệu gốc") {
+		t.Fatalf("a slow measured link must decide, not the limit: %+v", got)
 	}
 }

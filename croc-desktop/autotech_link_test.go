@@ -33,19 +33,27 @@ func run(i int, wireMiB, seconds float64, mod func(*runRecord)) runRecord {
 
 func near(a, b float64) bool { return math.Abs(a-b) < 0.01 }
 
-func TestEstimateLinkThrottleWins(t *testing.T) {
-	s := Settings{RelayAddress: testRelay, ThrottleUpload: "2m"} // 2 MB/s
-	mbps, src, known := estimateLink(s, []runRecord{run(1, 100, 1, nil)})
-	if !known || src != "giới hạn upload" || !near(mbps, 2) {
-		t.Fatalf("got %.2f %q %v", mbps, src, known)
+// the upload limit is not a link speed: it never feeds the estimate
+func TestEstimateLinkIgnoresTheUploadLimit(t *testing.T) {
+	s := Settings{RelayAddress: testRelay, ThrottleUpload: "2m"}
+	if _, _, known := estimateLink(s, nil); known {
+		t.Fatal("a limit alone must not make the link known")
+	}
+	if got := limitMBps(s); !near(got, 2) {
+		t.Fatalf("limit %v", got)
+	}
+	runs := []runRecord{run(1, 20, 5, nil), run(2, 20, 5, nil), run(3, 20, 5, nil)}
+	mbps, _, known := estimateLink(s, runs)
+	if !known || !near(mbps, 20*(1<<20)/5.0/1e6) {
+		t.Fatalf("history must still give the link: %.2f %v", mbps, known)
 	}
 }
 
 func TestEstimateLinkFromRecentRuns(t *testing.T) {
 	s := Settings{RelayAddress: testRelay}
-	runs := []runRecord{run(1, 10, 10, nil), run(2, 20, 5, nil), run(3, 10, 8, nil)}
+	runs := []runRecord{run(1, 10, 10, nil), run(2, 20, 5, nil)}
 	mbps, src, known := estimateLink(s, runs)
-	// the fastest observed run bounds the link from below: 20 MiB / 5 s
+	// fewer than three runs: the fastest observed one bounds the link from below
 	want := 20 * (1 << 20) / 5.0 / 1e6
 	if !known || src != "lần gửi trước" || !near(mbps, want) {
 		t.Fatalf("got %.2f want %.2f %q %v", mbps, want, src, known)
@@ -143,5 +151,26 @@ func TestRecordRunKeepsTheRelay(t *testing.T) {
 	got := tm.runs.List()
 	if len(got) != 1 || got[0].Relay != testRelay {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestEstimateLinkIsTheMedianOfRecentRuns(t *testing.T) {
+	s := Settings{RelayAddress: testRelay}
+	// MiB/s: 10 (one lucky run), then four around 2
+	runs := []runRecord{run(5, 10, 1, nil), run(4, 10, 5, nil), run(3, 10, 5, nil), run(2, 10, 5, nil), run(1, 10, 4, nil)}
+	mbps, src, known := estimateLink(s, runs)
+	want := 10 * (1 << 20) / 5.0 / 1e6
+	if !known || src != "trung vị các lần gửi trước" || !near(mbps, want) {
+		t.Fatalf("got %.2f want %.2f %q %v", mbps, want, src, known)
+	}
+}
+
+func TestEstimateLinkMedianIgnoresShortRuns(t *testing.T) {
+	s := Settings{RelayAddress: testRelay}
+	// three runs of 2 MiB (under the 4 MiB the median needs): the fastest is used
+	runs := []runRecord{run(1, 2, 1, nil), run(2, 2, 2, nil), run(3, 2, 4, nil)}
+	mbps, src, known := estimateLink(s, runs)
+	if !known || src != "lần gửi trước" || !near(mbps, 2*(1<<20)/1.0/1e6) {
+		t.Fatalf("got %.2f %q %v", mbps, src, known)
 	}
 }

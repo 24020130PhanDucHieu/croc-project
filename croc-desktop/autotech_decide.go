@@ -141,6 +141,25 @@ func decideTechnique(s dataSample, linkMBps float64, linkKnown bool) techniqueAd
 	return a
 }
 
+// decideWithLimit is decideTechnique for a send with an upload limit. croc
+// counts the limit on the raw bytes before compression, so while it binds every
+// technique takes the same time (raw / limit) and compression cannot help: the
+// CPU-light set is chosen. The limit does not bind when the measured link is
+// slower than what the limited stream would put on the wire (limit x ratio).
+func decideWithLimit(s dataSample, linkMBps float64, linkKnown bool, limit float64) techniqueAdvice {
+	a := decideTechnique(s, linkMBps, linkKnown)
+	if limit <= 0 || a.Class == "tiny" || a.Class == "unknown" || a.Class == "incompressible" {
+		return a
+	}
+	if linkKnown && linkMBps > 0 && limit*a.SampleRatio > linkMBps {
+		return a // the link is the bottleneck, not the limit
+	}
+	a.Tech = cheapSet()
+	a.Reason = fmt.Sprintf("Giới hạn upload %.1f MB/s được tính trên dữ liệu gốc nên nén không rút ngắn thời gian: chọn cách nhẹ CPU.", limit)
+	a.LinkMBps = 0
+	return a
+}
+
 func className(c string) string {
 	if c == "light" {
 		return "nén được ít"

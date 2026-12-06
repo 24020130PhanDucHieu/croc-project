@@ -27,7 +27,7 @@ import (
 // For each file and link rate the sender sends the same bytes with every
 // fixed preset, interleaved over the repetitions, through the same throttled
 // local relay the Send tab's comparison uses. The automatic mode is asked once
-// (link known, as with an upload limit set); its result is the measurement of
+// (told the simulated link speed); its result is the measurement of
 // the preset whose technique set it chose, so noise cannot favour it.
 func TestAutoEval(t *testing.T) {
 	if os.Getenv("AUTOEVAL") == "" {
@@ -73,9 +73,10 @@ func TestAutoEval(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			app := newAutoApp(t, fmt.Sprintf("%gk", rate*125)) // R Mbit/s in croc's bytes/s notation
+			app := newAutoApp(t, "")
 			start := time.Now()
-			advice := app.AnalyzeForTechnique([]string{path})
+			// tell Auto the simulated link: rate Mbit/s on the wire = rate/8 MB/s
+			advice := app.analyze([]string{path}, &injectedLink{rate / 8, "đường truyền giả lập"})
 			analyze := time.Since(start).Seconds()
 			chosen := ""
 			for _, p := range presets {
