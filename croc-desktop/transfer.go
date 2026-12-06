@@ -12,6 +12,11 @@ import (
 	"github.com/schollz/croc/v11/src/croc"
 )
 
+// connectingBudget is how long a transfer may sit in "connecting" before it is
+// ended with an error. It is long enough for a cold tailnet path (about 25 s)
+// and a var so tests can shorten it.
+var connectingBudget = 90 * time.Second
+
 // events emitted to the frontend
 const (
 	eventState     = "transfer:state"     // string: connecting | waiting | transferring | cancelled
@@ -68,6 +73,9 @@ type transferManager struct {
 	// finish() reports a cancellation instead of a scary "refused" error
 	declined bool
 	isSender bool
+	// watchdog ends a transfer stuck connecting; timedOut tells finish() so
+	watchdog *time.Timer
+	timedOut bool
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -285,6 +293,7 @@ func (t *transferManager) tryStart(isSender bool) (context.Context, error) {
 	t.running = true
 	t.cancelRequested = false
 	t.declined = false
+	t.timedOut = false
 	t.isSender = isSender
 	t.lastAccept = nil
 	t.receivedText = nil
@@ -300,6 +309,7 @@ func (t *transferManager) tryStart(isSender bool) (context.Context, error) {
 	t.ctx, t.cancel = context.WithCancel(context.Background())
 	t.acceptChan = make(chan bool, 1)
 	t.overwriteChan = make(chan bool, 1)
+	t.armWatchdogLocked()
 	if t.logger != nil {
 		dir := "receive"
 		if isSender {
@@ -310,10 +320,46 @@ func (t *transferManager) tryStart(isSender bool) (context.Context, error) {
 	return t.ctx, nil
 }
 
+// armWatchdogLocked (re)starts the connecting timer for the current transfer.
+// When it fires while the transfer is still the same one and still running, it
+// marks the transfer timed out and cancels it; finish() then reports an error
+// instead of a cancellation. A user Cancel that gets there first wins.
+func (t *transferManager) armWatchdogLocked() {
+	if t.watchdog != nil {
+		t.watchdog.Stop()
+	}
+	ctx := t.ctx
+	t.watchdog = time.AfterFunc(connectingBudget, func() {
+		t.mu.Lock()
+		if !t.running || t.ctx != ctx || t.cancelRequested {
+			t.mu.Unlock()
+			return
+		}
+		t.timedOut = true
+		cancel := t.cancel
+		client := t.client
+		t.mu.Unlock()
+		if cancel != nil {
+			cancel()
+		}
+		if client != nil {
+			client.Cancel()
+		}
+	})
+}
+
+func (t *transferManager) stopWatchdogLocked() {
+	if t.watchdog != nil {
+		t.watchdog.Stop()
+		t.watchdog = nil
+	}
+}
+
 // reset clears the running flag without emitting anything; used when a
 // transfer fails before it starts.
 func (t *transferManager) reset() {
 	t.mu.Lock()
+	t.stopWatchdogLocked()
 	t.running = false
 	if t.cancel != nil {
 		t.cancel()
@@ -335,8 +381,11 @@ func (t *transferManager) finish(err error) {
 	accept := t.lastAccept
 	text := t.receivedText
 	dir := t.receiveDir
+	t.stopWatchdogLocked()
 	cancelRequested := t.cancelRequested
 	declined := t.declined
+	timedOut := t.timedOut
+	t.timedOut = false
 	isSender := t.isSender
 	sendFiles := t.sendFiles
 	sendTotalFiles := t.sendTotalFiles
@@ -361,7 +410,12 @@ func (t *transferManager) finish(err error) {
 	errMsg := ""
 	var payload donePayload
 	switch {
-	case cancelRequested || declined || errors.Is(err, context.Canceled):
+	case cancelRequested || declined:
+		status = "cancelled"
+	case timedOut:
+		status = "error"
+		errMsg = fmt.Sprintf("Couldn't connect: still connecting after %d seconds — check the relay address, the code and your network, then try again", int(connectingBudget.Seconds()))
+	case errors.Is(err, context.Canceled):
 		status = "cancelled"
 	case err != nil:
 		status = "error"
@@ -625,6 +679,13 @@ func (t *transferManager) hooks() *croc.Hooks {
 			if t.logger != nil {
 				t.logger.log(levelDebug, "transfer", "state → %s", state)
 			}
+			t.mu.Lock()
+			if state == "connecting" {
+				t.armWatchdogLocked()
+			} else {
+				t.stopWatchdogLocked()
+			}
+			t.mu.Unlock()
 			t.emitEvent(eventState, state)
 		},
 		OnAcceptRequest: func(req croc.AcceptRequest) bool {
