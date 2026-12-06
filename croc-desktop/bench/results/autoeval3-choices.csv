@@ -1,0 +1,2 @@
+file,rate_mbps,preset,class,analyze_s,reason
+test-am-thanh-32mb.wav,100,chi-s2,light,0.04,"Dữ liệu nén được ít (S2 còn ~100%, zstd mạnh còn ~93%). Băng thông ~12.5 MB/s: zstd mạnh (61 MB/s) không lợi hơn S2 nên tắt để đỡ tốn CPU. (băng thông lấy từ: đường truyền giả lập)"
