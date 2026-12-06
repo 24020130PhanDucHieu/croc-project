@@ -32,7 +32,7 @@ func TestBuildHistoryItem(t *testing.T) {
 
 	// receiver, files — folder joined into the display name
 	it = buildHistoryItem(false, "completed", "", accept, donePayload{}, "/dl", nil, 0, 0, "")
-	if it.Direction != "receive" || it.Dir != "/dl" || len(it.Files) != 2 || it.Files[1].Name != "sub/b.png" {
+	if it.Direction != "receive" || it.Dir != "/dl" || len(it.Files) != 2 || it.Files[1].Name != filepath.Join("sub", "b.png") {
 		t.Errorf("receiver file entry wrong: %+v", it)
 	}
 
