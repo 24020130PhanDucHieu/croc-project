@@ -23,7 +23,9 @@ $ErrorActionPreference = "Stop"
 if ($Version -notmatch '^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$') {
   throw "Version '$Version' is not like 1.2.3"
 }
-$root = Resolve-Path (Join-Path $PSScriptRoot "..")
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Resolve-Path (Join-Path $here "..")
+if (-not $OutDir) { $OutDir = Join-Path $root "..elease" }
 Set-Location $root
 
 if (-not $AllowDirty) {
