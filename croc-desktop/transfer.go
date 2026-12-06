@@ -440,6 +440,17 @@ func (t *transferManager) finish(err error) {
 	}
 }
 
+// connectionDropped reports whether a handshake error came from the network
+// (timeout, reset, closed socket) rather than from a wrong code.
+func connectionDropped(msg string) bool {
+	for _, s := range []string{"i/o timeout", "EOF", "connection reset", "closed network connection", "broken pipe", "timed out"} {
+		if strings.Contains(msg, s) {
+			return true
+		}
+	}
+	return false
+}
+
 // friendlyTransferError rewrites known croc error strings into actionable
 // messages; unknown errors pass through unchanged.
 func friendlyTransferError(msg string) string {
@@ -450,6 +461,10 @@ func friendlyTransferError(msg string) string {
 		return "The relay is receiving too many connection attempts — wait a minute and try again"
 	case strings.Contains(msg, "password mismatch"):
 		return "The relay rejected the connection (password mismatch) — check the relay password in Settings"
+	case strings.Contains(msg, "could not secure channel") && connectionDropped(msg):
+		return "The connection to the relay dropped before the transfer could start — check the network and the relay, then try again"
+	case strings.Contains(msg, "actively refused"), strings.Contains(msg, "connection refused"):
+		return "Couldn't reach the relay — check the relay address in Settings and your network connection"
 	case strings.Contains(msg, "could not secure channel"):
 		return "Couldn't establish a secure channel — double-check the code and try again"
 	case strings.Contains(msg, "found no addresses to connect"),

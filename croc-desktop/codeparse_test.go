@@ -50,6 +50,20 @@ func TestFriendlyTransferError(t *testing.T) {
 		{"write failed: not enough disk space", "Not enough disk space to receive the files"},
 		{"some other error", "some other error"},
 	}
+	// a dropped connection must not be blamed on the code
+	const dropped = "The connection to the relay dropped before the transfer could start — check the network and the relay, then try again"
+	for _, in := range []string{
+		"could not secure channel: read tcp 10.0.0.2:5000->100.64.0.9:9009: i/o timeout",
+		"could not secure channel: EOF",
+		"could not secure channel: read tcp: connection reset by peer",
+		"could not secure channel: use of closed network connection",
+	} {
+		cases = append(cases, struct{ in, want string }{in, dropped})
+	}
+	cases = append(cases, struct{ in, want string }{
+		"could not connect to 127.0.0.1:9009: dial tcp 127.0.0.1:9009: connectex: No connection could be made because the target machine actively refused it",
+		"Couldn't reach the relay — check the relay address in Settings and your network connection",
+	})
 	for _, c := range cases {
 		if got := friendlyTransferError(c.in); got != c.want {
 			t.Errorf("friendlyTransferError(%q) = %q, want %q", c.in, got, c.want)
