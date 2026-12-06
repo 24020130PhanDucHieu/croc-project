@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/schollz/croc/v11/src/croc"
 )
 
 func shortBudget(t *testing.T, d time.Duration) {
@@ -79,5 +81,55 @@ func TestWatchdogAndCancelRaceGivesOneTerminalEvent(t *testing.T) {
 	}
 	if terminal != 1 {
 		t.Fatalf("%d terminal events, want exactly 1", terminal)
+	}
+}
+
+// While the receiver shows the accept or overwrite prompt croc is still in
+// "connecting": the wait is the user's, not the network's.
+func TestWatchdogStopsWhilePromptingTheUser(t *testing.T) {
+	for _, prompt := range []string{"accept", "overwrite"} {
+		t.Run(prompt, func(t *testing.T) {
+			shortBudget(t, 200*time.Millisecond)
+			a, _ := newTestApp()
+			if _, err := a.tm.tryStart(false); err != nil {
+				t.Fatal(err)
+			}
+			defer a.tm.reset()
+			h := a.tm.hooks()
+			go func() {
+				if prompt == "accept" {
+					h.OnAcceptRequest(croc.AcceptRequest{})
+				} else {
+					h.OnOverwriteRequest("x.txt", 0)
+				}
+			}()
+			time.Sleep(700 * time.Millisecond)
+			a.tm.mu.Lock()
+			timedOut := a.tm.timedOut
+			a.tm.mu.Unlock()
+			if timedOut {
+				t.Fatalf("the watchdog fired while the %s prompt was open", prompt)
+			}
+		})
+	}
+}
+
+// a transfer that finished fine must be reported as done even if the timer
+// fired in the same instant
+func TestFinishWithoutErrorIgnoresTimeout(t *testing.T) {
+	a, l := newTestApp()
+	if _, err := a.tm.tryStart(true); err != nil {
+		t.Fatal(err)
+	}
+	a.tm.mu.Lock()
+	a.tm.timedOut = true
+	a.tm.mu.Unlock()
+	a.tm.finish(nil)
+	select {
+	case <-l.done:
+	case e := <-l.errs:
+		t.Fatalf("a successful transfer was reported as an error: %s", e)
+	case <-time.After(2 * time.Second):
+		t.Fatal("no terminal event")
 	}
 }

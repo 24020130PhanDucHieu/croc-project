@@ -129,4 +129,34 @@ func TestReceiveEmitsWarmingForTailnetRelay(t *testing.T) {
 	if d := time.Since(begin); d > 3*time.Second {
 		t.Fatalf("cancel during warm-up took %v", d)
 	}
+	// a cancelled warm-up must not go on to start the transfer
+	quiet := time.After(2 * time.Second)
+	for {
+		select {
+		case s := <-l.states:
+			t.Fatalf("state %q after cancelled", s)
+		case e := <-l.errs:
+			t.Fatalf("error %q after cancelled", e)
+		case <-quiet:
+			if a.IsTransferRunning() {
+				t.Fatal("transfer still running after a cancelled warm-up")
+			}
+			return
+		}
+	}
+}
+
+func TestWarmStopsAtOnceWhenTheRelayRefuses(t *testing.T) {
+	n := &scriptedNode{fakeNode: newFakeNode()}
+	n.dial = func(ctx context.Context, call int) (net.Conn, error) {
+		return nil, errors.New("dial tcp 100.64.0.9:9009: connect: connection refused")
+	}
+	m := warmManager(t, n)
+	begin := time.Now()
+	if err := m.warm(context.Background(), "100.64.0.9:9009", 30*time.Second); err == nil {
+		t.Fatal("warm succeeded against a refusing relay")
+	}
+	if d := time.Since(begin); d > 2*time.Second {
+		t.Fatalf("a refusing relay held the warm-up for %v", d)
+	}
 }

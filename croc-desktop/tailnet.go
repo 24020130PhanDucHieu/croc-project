@@ -307,8 +307,18 @@ func (m *tailnetManager) warm(ctx context.Context, addr string, budget time.Dura
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if relayRefused(err) { // the path is up and the relay says no: waiting will not help
+			return err
+		}
 		time.Sleep(200 * time.Millisecond)
 	}
+}
+
+// relayRefused reports a dial error that is an answer (connection refused)
+// rather than a path that is not up yet.
+func relayRefused(err error) bool {
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "connection refused") || strings.Contains(msg, "actively refused")
 }
 
 // routeFor returns the local SOCKS5 address a transfer to relayAddr should

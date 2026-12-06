@@ -267,7 +267,13 @@ func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *c
 	}
 	warmAddr := a.tailnetWarmTarget()
 	go func() {
-		a.warmTailnet(ctx, warmAddr)
+		if werr := a.warmTailnet(ctx, warmAddr); werr != nil { // cancelled while warming up
+			if cleanup != nil {
+				cleanup()
+			}
+			a.tm.finish(werr)
+			return
+		}
 		err := cr.Send(filesInfo, emptyFolders, totalFolders)
 		if cleanup != nil {
 			cleanup()
@@ -331,7 +337,11 @@ func (a *App) StartReceive(code string, outDir string) error {
 	}
 	warmAddr := a.tailnetWarmTarget()
 	go func() {
-		a.warmTailnet(ctx, warmAddr)
+		if werr := a.warmTailnet(ctx, warmAddr); werr != nil { // cancelled while warming up
+			_ = os.Chdir(oldWd)
+			a.tm.finish(werr)
+			return
+		}
 		err := cr.Receive()
 		_ = os.Chdir(oldWd)
 		a.tm.finish(err)
@@ -355,19 +365,23 @@ func (a *App) tailnetWarmTarget() string {
 }
 
 // warmTailnet brings the tailnet path up before croc dials, announcing it as
-// its own state. It never fails the transfer: a path that stays cold is left
-// to croc, which reports the real error.
-func (a *App) warmTailnet(ctx context.Context, addr string) {
+// its own state. It returns an error only when ctx ended (the transfer was
+// cancelled); a path that stays cold is left to croc, which reports the real error.
+func (a *App) warmTailnet(ctx context.Context, addr string) error {
 	if addr == "" {
-		return
+		return nil
 	}
 	a.tm.mu.Lock()
 	a.tm.stopWatchdogLocked() // the warm-up has its own budget
 	a.tm.mu.Unlock()
 	a.tm.emitEvent(eventState, "tailnet-warming")
-	if err := a.tn.warm(ctx, addr, tailnetWarmBudget); err != nil && ctx.Err() == nil {
+	if err := a.tn.warm(ctx, addr, tailnetWarmBudget); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		a.logWarn("tailnet", "warm-up: %s", err)
 	}
+	return nil
 }
 
 func (a *App) CancelTransfer() {

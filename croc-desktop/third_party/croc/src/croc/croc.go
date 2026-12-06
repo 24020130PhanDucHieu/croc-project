@@ -1914,9 +1914,9 @@ func (c *Client) Send(filesInfo []FileInfo, emptyFoldersToTransfer []FileInfo, t
 		}
 	}()
 	go c.stop.done()
+	defer c.closeSendFile() // runs after stop.Cancel: the reader goroutines are stopped first
 	defer c.stop.Cancel()
 	defer c.closeTailcatBundle()
-	defer c.closeSendFile() // a cancelled or failed send must not keep the source file open
 	c.EmptyFoldersToTransfer = emptyFoldersToTransfer
 	c.TotalNumberFolders = totalNumberFolders
 	c.TotalNumberOfContents = len(filesInfo)

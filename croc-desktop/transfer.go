@@ -348,6 +348,12 @@ func (t *transferManager) armWatchdogLocked() {
 	})
 }
 
+func (t *transferManager) stopWatchdog() {
+	t.mu.Lock()
+	t.stopWatchdogLocked()
+	t.mu.Unlock()
+}
+
 func (t *transferManager) stopWatchdogLocked() {
 	if t.watchdog != nil {
 		t.watchdog.Stop()
@@ -412,7 +418,7 @@ func (t *transferManager) finish(err error) {
 	switch {
 	case cancelRequested || declined:
 		status = "cancelled"
-	case timedOut:
+	case timedOut && err != nil:
 		status = "error"
 		errMsg = fmt.Sprintf("Couldn't connect: still connecting after %d seconds — check the relay address, the code and your network, then try again", int(connectingBudget.Seconds()))
 	case errors.Is(err, context.Canceled):
@@ -689,6 +695,7 @@ func (t *transferManager) hooks() *croc.Hooks {
 			t.emitEvent(eventState, state)
 		},
 		OnAcceptRequest: func(req croc.AcceptRequest) bool {
+			t.stopWatchdog() // the wait for the user's answer is not a network stall
 			payload := acceptPayload{
 				TotalSize:    req.TotalSize,
 				TotalFolders: req.TotalFolders,
@@ -723,6 +730,7 @@ func (t *transferManager) hooks() *croc.Hooks {
 			}
 		},
 		OnOverwriteRequest: func(path string, resumePct float64) bool {
+			t.stopWatchdog()
 			t.mu.Lock()
 			ch := t.overwriteChan
 			ctx := t.ctx

@@ -332,6 +332,7 @@ export default function ReceiveView({
             onClick={async () => {
               try {
                 await switchToPublicRelay(Backend);
+                setSettings(await Backend.GetSettings()); // saved codes etc. must not overwrite the new relay later
                 setRelayDown(false);
                 setStartError(t("relay.switched"));
               } catch (e) {
