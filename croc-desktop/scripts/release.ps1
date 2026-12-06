@@ -14,7 +14,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   # where the exe is written; the repository's release folder by default
-  [string]$OutDir = (Join-Path $PSScriptRoot "..\..\release"),
+  [string]$OutDir = "",
   # build even when the working tree has uncommitted changes
   [switch]$AllowDirty,
   [int]$SmokeSeconds = 6
@@ -25,7 +25,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$') {
 }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Resolve-Path (Join-Path $here "..")
-if (-not $OutDir) { $OutDir = Join-Path $root "..elease" }
+if (-not $OutDir) { $OutDir = Join-Path $root "..\release" }
 Set-Location $root
 
 if (-not $AllowDirty) {
