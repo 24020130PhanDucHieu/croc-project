@@ -14,3 +14,8 @@ croc-desktop/frontend/.vite/
 .claude/prompt-optimizer/
 dolev2016.pdf
 croc-src/
+
+# private keys must never be committed
+*.pem
+*.key
+.relay-build/
