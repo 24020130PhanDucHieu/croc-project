@@ -53,14 +53,30 @@ type Settings struct {
 
 var settingsMu sync.Mutex
 
+// BuiltinRelay / BuiltinRelayPass let a private build point new installs at your
+// own relay without putting the address or password in the repository:
+//
+//	-ldflags "-X main.BuiltinRelay=1.2.3.4:8080 -X main.BuiltinRelayPass=secret"
+var (
+	BuiltinRelay     = ""
+	BuiltinRelayPass = ""
+)
+
 func defaultSettings() Settings {
-	return Settings{
+	s := Settings{
 		RelayAddress:  models.DEFAULT_RELAY,
 		RelayAddress6: models.DEFAULT_RELAY6,
 		RelayPassword: models.DEFAULT_PASSPHRASE,
 		Curve:         "p256",
 		HashAlgorithm: "xxhash",
 	}
+	if BuiltinRelay != "" {
+		s.RelayAddress = BuiltinRelay
+		if BuiltinRelayPass != "" {
+			s.RelayPassword = BuiltinRelayPass
+		}
+	}
+	return s
 }
 
 func settingsFile() (string, error) {

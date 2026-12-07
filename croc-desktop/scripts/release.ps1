@@ -42,8 +42,12 @@ $out = Join-Path (Resolve-Path $OutDir) "croc-desktop.exe"
 $tmp = Join-Path (Split-Path $out) "croc-desktop-new.exe"
 Write-Host "==> go build $Version"
 $env:CGO_ENABLED = "0"
+# optional private defaults (never committed): $env:CROC_BUILTIN_RELAY / $env:CROC_BUILTIN_RELAY_PASS
+$extra = ""
+if ($env:CROC_BUILTIN_RELAY) { $extra += " -X main.BuiltinRelay=$($env:CROC_BUILTIN_RELAY)" }
+if ($env:CROC_BUILTIN_RELAY_PASS) { $extra += " -X main.BuiltinRelayPass=$($env:CROC_BUILTIN_RELAY_PASS)" }
 go build -tags production -trimpath -buildvcs=false `
-  -ldflags "-w -s -H windowsgui -X main.AppVersion=$Version" -o $tmp .
+  -ldflags "-w -s -H windowsgui -X main.AppVersion=$Version$extra" -o $tmp .
 if ($LASTEXITCODE -ne 0) { throw "go build failed" }
 
 # the version must be inside the binary
