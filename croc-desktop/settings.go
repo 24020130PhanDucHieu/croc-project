@@ -99,13 +99,27 @@ func applyBuiltinRelay(s *Settings) {
 	if err != nil {
 		host = strings.TrimSpace(s.RelayAddress)
 	}
-	if s.RelayAddress == "" || s.RelayAddress == models.DEFAULT_RELAY || isLoopbackHost(host) {
+	if s.RelayAddress == "" || s.RelayAddress == models.DEFAULT_RELAY || isLoopbackHost(host) || isTailnetHost(host) {
 		s.RelayAddress = BuiltinRelay
 		s.RelayAddress6 = models.DEFAULT_RELAY6
 		if BuiltinRelayPass != "" {
 			s.RelayPassword = BuiltinRelayPass
 		}
 	}
+}
+
+// isTailnetHost reports a Tailscale address (100.64.0.0/10), left over from the
+// removed embedded Tailnet feature.
+func isTailnetHost(host string) bool {
+	if strings.HasSuffix(strings.ToLower(host), ".ts.net") {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil {
+		return false
+	}
+	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
+	return cgnat.Contains(ip)
 }
 
 func loadSettings() Settings {

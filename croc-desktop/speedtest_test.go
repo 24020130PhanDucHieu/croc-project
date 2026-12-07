@@ -70,7 +70,7 @@ func TestOpenFolderRejectsMissingPath(t *testing.T) {
 func TestApplyBuiltinRelay(t *testing.T) {
 	BuiltinRelay, BuiltinRelayPass = "1.2.3.4:8080", "pw"
 	defer func() { BuiltinRelay, BuiltinRelayPass = "", "" }()
-	for _, old := range []string{"127.0.0.1:9009", "localhost:9009", "croc.schollz.com:9009", ""} {
+	for _, old := range []string{"127.0.0.1:9009", "localhost:9009", "croc.schollz.com:9009", "100.107.116.19:9009", "pc.tail1234.ts.net:9009", ""} {
 		s := Settings{RelayAddress: old, RelayPassword: "x"}
 		applyBuiltinRelay(&s)
 		if s.RelayAddress != "1.2.3.4:8080" || s.RelayPassword != "pw" {
