@@ -473,6 +473,7 @@
   "settings.noCompress": "Disable compression",
   "settings.onlyLocal": "Local network only",
   "settings.overwrite": "Overwrite without asking",
+  "settings.forceResend": "Receive again files with the same name and size (do not skip)",
   "settings.proxyPlaceholder": "user:pass@host:port (optional)",
   "settings.relayActive": "Active relay",
   "settings.relayDefault": "Default public relay",

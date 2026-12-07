@@ -473,6 +473,7 @@
   "settings.noCompress": "Tắt nén",
   "settings.onlyLocal": "Chỉ mạng nội bộ",
   "settings.overwrite": "Ghi đè không hỏi",
+  "settings.forceResend": "Nhận lại file trùng tên và cùng kích thước (không bỏ qua)",
   "settings.proxyPlaceholder": "user:pass@host:port (tùy chọn)",
   "settings.relayActive": "Relay đang dùng",
   "settings.relayDefault": "Relay công cộng mặc định",

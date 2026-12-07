@@ -300,6 +300,11 @@ func (a *App) StartReceive(code string, outDir string) error {
 	cr.SetHooks(a.tm.hooks())
 	a.tm.setClient(cr)
 	a.tm.setReceiveDir(absDir)
+	a.settingsMu.Lock()
+	a.tm.mu.Lock()
+	a.tm.forceResend = a.settings.ForceResend
+	a.tm.mu.Unlock()
+	a.settingsMu.Unlock()
 	a.logInfo("transfer", "receiving with code %s into %s", code, absDir)
 	// croc writes received files relative to the working directory (same
 	// mechanism as the CLI's --out)

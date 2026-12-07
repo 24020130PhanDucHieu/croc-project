@@ -35,6 +35,8 @@ type Settings struct {
 	DisableLocal   bool        `json:"disableLocal"`
 	NoCompress     bool        `json:"noCompress"`
 	Overwrite      bool        `json:"overwrite"`
+	// ForceResend receives a file again even if the same content is already there.
+	ForceResend    bool        `json:"forceResend"`
 	DownloadDir    string      `json:"downloadDir"`
 	Socks5         string      `json:"socks5"`
 	HttpProxy      string      `json:"httpProxy"`
@@ -70,6 +72,7 @@ func defaultSettings() Settings {
 		RelayPassword: models.DEFAULT_PASSPHRASE,
 		Curve:         "p256",
 		HashAlgorithm: "xxhash",
+		ForceResend:   true,
 	}
 	if BuiltinRelay != "" {
 		s.RelayAddress = BuiltinRelay

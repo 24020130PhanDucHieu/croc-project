@@ -234,6 +234,7 @@ export default function SettingsView() {
               ["disableLocal", t("settings.disableLocal")],
               ["noCompress", t("settings.noCompress")],
               ["overwrite", t("settings.overwrite")],
+              ["forceResend", t("settings.forceResend")],
               ["zipFolder", t("settings.zipFolder")],
             ] as [keyof Settings, string][]
           ).map(([key, label]) => (

@@ -22,6 +22,7 @@ func TestLiveRelayRepeatedTransfers(t *testing.T) {
 			a.settings.RelayAddress, a.settings.RelayPassword = relay, pass
 			a.settings.DisableLocal = os.Getenv("CROC_LIVE_LOCAL") == ""
 			a.settings.Overwrite = true
+			a.settings.ForceResend = true
 		}
 		receiverLog.onAccept = func() { receiver.RespondAccept(true) }
 		code, err := sender.StartSend([]string{src})

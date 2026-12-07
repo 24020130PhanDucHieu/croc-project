@@ -81,6 +81,7 @@ const previewStub: Partial<WailsApp> = {
       disableLocal: false,
       noCompress: false,
       overwrite: false,
+      forceResend: true,
       downloadDir: "",
       socks5: "",
       httpProxy: "",
@@ -555,6 +556,7 @@ export interface Settings {
   disableLocal: boolean;
   noCompress: boolean;
   overwrite: boolean;
+  forceResend: boolean;
   downloadDir: string;
   socks5: string;
   httpProxy: string;

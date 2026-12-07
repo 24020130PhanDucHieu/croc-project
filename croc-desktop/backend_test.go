@@ -375,3 +375,45 @@ func TestDeclineTransfer(t *testing.T) {
 		t.Fatalf("unexpected sender history: %+v", sendHist)
 	}
 }
+
+// resendRound sends src again into outDir and reports whether the receiver
+// moved data (progress events) or skipped the file as already up to date.
+func resendRound(t *testing.T, src, outDir string, force bool) bool {
+	t.Helper()
+	sender, senderLog := newTestApp()
+	receiver, receiverLog := newTestApp()
+	receiver.settings.ForceResend = force
+	receiverLog.onAccept = func() { receiver.RespondAccept(true) }
+	code, err := sender.StartSend([]string{src})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := receiver.StartReceive(code, outDir); err != nil {
+		t.Fatal(err)
+	}
+	waitDone(t, receiverLog, "receive")
+	waitDone(t, senderLog, "send")
+	return receiverLog.saw(eventProgress)
+}
+
+func TestForceResendTransfersIdenticalFileAgain(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "again.txt")
+	content := strings.Repeat("send me twice. ", 60000)
+	if err := os.WriteFile(src, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outDir := t.TempDir()
+	if !resendRound(t, src, outDir, false) {
+		t.Fatal("first transfer moved no data")
+	}
+	if resendRound(t, src, outDir, false) {
+		t.Fatal("without ForceResend an identical file should be skipped")
+	}
+	if !resendRound(t, src, outDir, true) {
+		t.Fatal("with ForceResend the identical file should be received again")
+	}
+	got, err := os.ReadFile(filepath.Join(outDir, "again.txt"))
+	if err != nil || string(got) != content {
+		t.Fatalf("content wrong after forced resend: %v", err)
+	}
+}

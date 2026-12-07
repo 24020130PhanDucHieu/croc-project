@@ -91,6 +91,11 @@ export class Settings {
     "disableLocal": boolean;
     "noCompress": boolean;
     "overwrite": boolean;
+
+    /**
+     * ForceResend receives a file again even if the same content is already there.
+     */
+    "forceResend": boolean;
     "downloadDir": string;
     "socks5": string;
     "httpProxy": string;
@@ -150,6 +155,9 @@ export class Settings {
         if (!("overwrite" in $$source)) {
             this["overwrite"] = false;
         }
+        if (!("forceResend" in $$source)) {
+            this["forceResend"] = false;
+        }
         if (!("downloadDir" in $$source)) {
             this["downloadDir"] = "";
         }
@@ -185,14 +193,14 @@ export class Settings {
      * Creates a new Settings instance from a string or object.
      */
     static createFrom($$source: any = {}): Settings {
-        const $$createField18_0 = $$createType1;
-        const $$createField20_0 = $$createType3;
+        const $$createField19_0 = $$createType1;
+        const $$createField21_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("savedCodes" in $$parsedSource) {
-            $$parsedSource["savedCodes"] = $$createField18_0($$parsedSource["savedCodes"]);
+            $$parsedSource["savedCodes"] = $$createField19_0($$parsedSource["savedCodes"]);
         }
         if ("technique" in $$parsedSource) {
-            $$parsedSource["technique"] = $$createField20_0($$parsedSource["technique"]);
+            $$parsedSource["technique"] = $$createField21_0($$parsedSource["technique"]);
         }
         return new Settings($$parsedSource as Partial<Settings>);
     }

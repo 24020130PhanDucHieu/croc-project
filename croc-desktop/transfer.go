@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -89,6 +90,7 @@ type transferManager struct {
 	receivedText *string
 	lastAccept   *acceptPayload
 	receiveDir   string
+	forceResend  bool // receive same-name, same-size files again instead of skipping them
 
 	// history records every transfer outcome; send-side metadata below is
 	// captured at start since the accept payload only exists on the receiver
@@ -636,6 +638,32 @@ func (t *transferManager) setSendInfo(files []historyFile, totalFiles int, total
 	t.sendText = text
 }
 
+// dropIdenticalTargets removes already-received copies (same name, same size)
+// so croc receives them again instead of reporting "already up to date". Only
+// with the force-resend setting, only inside the receive folder, only regular files.
+func (t *transferManager) dropIdenticalTargets(files []croc.FileInfo) {
+	t.mu.Lock()
+	force, dir := t.forceResend, t.receiveDir
+	t.mu.Unlock()
+	if !force || dir == "" {
+		return
+	}
+	for _, f := range files {
+		if f.Size <= 0 || f.Symlink != "" {
+			continue
+		}
+		p := filepath.Join(dir, filepath.FromSlash(f.FolderRemote), filepath.FromSlash(f.Name))
+		if rel, err := filepath.Rel(dir, p); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		if st, err := os.Lstat(p); err == nil && st.Mode().IsRegular() && st.Size() == f.Size {
+			if err := os.Remove(p); err == nil && t.logger != nil {
+				t.logger.log(levelInfo, "transfer", "force resend: replacing %s", f.Name)
+			}
+		}
+	}
+}
+
 func (t *transferManager) respondAccept(ok bool) {
 	t.mu.Lock()
 	if !ok {
@@ -742,6 +770,9 @@ func (t *transferManager) hooks() *croc.Hooks {
 			t.emitEvent(eventAccept, payload)
 			select {
 			case ok := <-ch:
+				if ok && !payload.IsText {
+					t.dropIdenticalTargets(req.Files)
+				}
 				return ok
 			case <-ctx.Done():
 				return false
