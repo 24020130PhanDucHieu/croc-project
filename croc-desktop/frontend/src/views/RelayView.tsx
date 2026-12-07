@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { App as Backend, RelayState, onEvent } from "../api";
 import { useT } from "../i18n";
-import TailnetPanel from "../components/relay/TailnetPanel";
 
 function errMsg(e: unknown): string {
   if (e instanceof Error) return e.message;
@@ -113,8 +112,6 @@ export default function RelayView() {
           </button>
         </div>
       </section>
-
-      <TailnetPanel />
     </div>
   );
 }

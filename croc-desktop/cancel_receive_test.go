@@ -1,14 +1,13 @@
 package main
 
 import (
-	"context"
 	"net"
 	"testing"
 	"time"
 )
 
 // blackholeRelay accepts TCP connections and never answers, like a relay
-// reachable over a cold tailnet path that has not started responding yet.
+// that has not started responding yet.
 func blackholeRelay(t *testing.T) string {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -79,34 +78,6 @@ func TestCancelReceiveWhileConnectingBlackholeRelay(t *testing.T) {
 func TestCancelReceiveWhileConnectingNoSender(t *testing.T) {
 	a, l := newTestAppDefault()
 	if err := a.StartReceive("1234-cancel-no-sender-code", t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	assertCancelledForGood(t, a, l)
-}
-
-// hangingNode is a tailnet whose connections never finish dialling until the
-// caller gives up: a cold path that has not been punched through yet.
-type hangingNode struct{ *fakeNode }
-
-func (h hangingNode) Dial(ctx context.Context, network, addr string) (net.Conn, error) {
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-func TestCancelReceiveWhileTailnetDialHangs(t *testing.T) {
-	a, l := newTestAppDefault()
-	n := hangingNode{newFakeNode()}
-	a.tn = newTailnetManager(t.TempDir(), func(dir, hostname, authKey string) tailnetNode { return n },
-		func(level, format string, args ...interface{}) { a.lm.log(level, "tailnet", format, args...) })
-	t.Cleanup(func() { a.tn.disconnect() })
-	if err := a.TailnetConnect(testAuthKey, "x"); err != nil {
-		t.Fatal(err)
-	}
-	a.settingsMu.Lock()
-	a.settings.RelayAddress = "100.64.0.9:9009"
-	a.settings.RelayAddress6 = ""
-	a.settingsMu.Unlock()
-	if err := a.StartReceive("1234-cancel-tailnet-code", t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	assertCancelledForGood(t, a, l)

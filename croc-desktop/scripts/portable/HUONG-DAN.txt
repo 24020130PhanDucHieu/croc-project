@@ -27,16 +27,12 @@ CROC-DESKTOP - CHAY TREN MAY KHAC
 6) Tab "Giam sat" la tong quan (cac buoc giao thuc, ket noi, bao mat, xuat bao cao).
    Tab "Cach hoat dong" giai thich tung ky thuat kem tham so va so do do duoc.
 
-7) Hai may o XA nhau: Tailnet tich hop (khong can cai Tailscale)
-   - Nguoi quan ly tao "auth key" tren trang admin Tailscale (Settings -> Keys; nen chon
-     Ephemeral, han ngan). Gui key rieng tu, thu hoi sau khi test xong.
-   - May chay relay (da cai Tailscale san thi khong can ket noi trong app): tab "Relay" ->
-     "Bat relay". May nay: Cai dat -> Dia chi relay = 127.0.0.1:9009.
-   - May con lai: tab "Relay" -> muc "Tailnet" -> dan key -> "Ket noi tailnet" (doi toi khi
-     hien "Da ket noi"). Roi Cai dat -> Dia chi relay = <IP tailnet cua may relay>:9009
-     (vi du 100.107.116.19:9009), dung cung mat khau relay.
-   - Dong ho may phai dung (sai gio se bao loi chung chi). Neu bi chan, mo Firewall cho cong
-     9009-9013 tren may relay.
+7) Hai may o XA nhau: dung relay tren server
+   - Chay relay tren server co IP cong cong: crocrelay -ports 8080,8081,8082,8083,8084 -pass <mat khau>
+     (build tu croc-desktop/cmd/crocrelay). Mo cong TCP 8080-8084 tren firewall cua nha cung
+     cap (vi du Azure NSG) va tren may chu (ufw allow 8080:8084/tcp).
+   - Tren CA HAI may: Cai dat -> Dia chi relay = <IP server>:8080, Mat khau relay = mat khau
+     da dat, roi gui/nhan nhu binh thuong.
    - Gui lai dung file da co o thu muc dich thi croc bo qua (khong truyen lai du lieu).
 
 Luu y: Windows co the hoi tuong lua (Firewall) lan dau - hay cho phep mang rieng.

@@ -233,18 +233,12 @@ export function GetSettings(): $CancellablePromise<$models.Settings> {
     });
 }
 
-export function GetTailnetState(): $CancellablePromise<$models.tailnetState> {
-    return $Call.ByID(2662875037).then(($result: any) => {
-        return $$createType17($result);
-    });
-}
-
 /**
  * GetTechniquePresets returns the ready-made technique selections.
  */
 export function GetTechniquePresets(): $CancellablePromise<$models.techniquePreset[]> {
     return $Call.ByID(3422255337).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType18($result);
     });
 }
 
@@ -261,7 +255,7 @@ export function IsTransferRunning(): $CancellablePromise<boolean> {
  */
 export function ListRuns(): $CancellablePromise<$models.runRecord[]> {
     return $Call.ByID(288654559).then(($result: any) => {
-        return $$createType20($result);
+        return $$createType19($result);
     });
 }
 
@@ -383,18 +377,6 @@ export function StopRelay(): $CancellablePromise<void> {
     return $Call.ByID(2771655530);
 }
 
-/**
- * TailnetConnect joins the tailnet with an auth key (empty when this machine
- * joined before). It blocks until the node is online or has failed.
- */
-export function TailnetConnect(authKey: string, hostname: string): $CancellablePromise<void> {
-    return $Call.ByID(3530107196, authKey, hostname);
-}
-
-export function TailnetDisconnect(): $CancellablePromise<void> {
-    return $Call.ByID(2630242416);
-}
-
 // Private type creation functions
 const $$createType0 = $models.techniqueAdvice.createFrom;
 const $$createType1 = $models.AppInfo.createFrom;
@@ -413,7 +395,6 @@ const $$createType13 = $models.relayState.createFrom;
 const $$createType14 = $models.runRecord.createFrom;
 const $$createType15 = $Create.Nullable($$createType14);
 const $$createType16 = $models.Settings.createFrom;
-const $$createType17 = $models.tailnetState.createFrom;
-const $$createType18 = $models.techniquePreset.createFrom;
-const $$createType19 = $Create.Array($$createType18);
-const $$createType20 = $Create.Array($$createType14);
+const $$createType17 = $models.techniquePreset.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = $Create.Array($$createType14);

@@ -121,15 +121,6 @@ func withProxySettings(ctx context.Context, s Settings) context.Context {
 	return comm.WithProxy(ctx, s.Socks5, s.HttpProxy)
 }
 
-// proxyFor picks the proxy for one transfer: the embedded tailnet's local
-// SOCKS5 when the relay is on the tailnet, otherwise exactly what the user set.
-func proxyFor(s Settings, tailnetSocks string) (socks5, httpProxy string) {
-	if tailnetSocks != "" {
-		return tailnetSocks, ""
-	}
-	return s.Socks5, s.HttpProxy
-}
-
 // throttleRe matches croc's upload-limit syntax: a number with an optional
 // k/m/g (kilobytes..gigabytes per second) suffix. croc panics on anything
 // else, so invalid values are dropped here instead.

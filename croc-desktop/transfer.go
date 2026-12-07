@@ -14,13 +14,12 @@ import (
 )
 
 // connectingBudget is how long a transfer may sit in "connecting" before it is
-// ended with an error. It is long enough for a cold tailnet path (about 25 s)
-// and a var so tests can shorten it.
+// ended with an error; a var so tests can shorten it.
 var connectingBudget = 90 * time.Second
 
 // events emitted to the frontend
 const (
-	eventState     = "transfer:state"     // string: tailnet-warming | connecting | waiting | transferring | cancelled
+	eventState     = "transfer:state"     // string: connecting | waiting | transferring | cancelled
 	eventProgress  = "transfer:progress"  // croc.ProgressEvent
 	eventAccept    = "transfer:accept"    // acceptPayload
 	eventOverwrite = "transfer:overwrite" // overwritePayload
@@ -503,8 +502,8 @@ func (t *transferManager) finish(err error) {
 
 var couldNotConnect = regexp.MustCompile(`could not connect to (\S+?):(\d+)`)
 
-// relayTimeout explains a relay dial that ran out of time, naming the address
-// and, for a Tailnet address, the usual cause. "" when msg is not such an error.
+// relayTimeout explains a relay dial that ran out of time, naming the address.
+// "" when msg is not such an error.
 func relayTimeout(msg string) string {
 	if !strings.Contains(msg, "context deadline exceeded") && !strings.Contains(msg, "i/o timeout") {
 		return ""
@@ -514,9 +513,6 @@ func relayTimeout(msg string) string {
 		return ""
 	}
 	addr := m[1] + ":" + m[2]
-	if isTailnetAddr(strings.Trim(m[1], "[]")) {
-		return "The relay at " + addr + " did not answer in time. It is a Tailnet address: check that this device and the relay's device are both online in Tailscale (the Tailnet card in Settings), that the relay is running there, then try again"
-	}
 	return "The relay at " + addr + " did not answer in time — check the relay address in Settings, that the relay is running and your network connection"
 }
 

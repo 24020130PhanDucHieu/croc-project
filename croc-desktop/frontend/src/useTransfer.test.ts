@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // useTransfer pulls in api.ts, which reads window at import time
 vi.stubGlobal("window", { location: { search: "" }, go: undefined, runtime: undefined });
 
-const { applyState, beginTransfer, initialTransfer } = await import("./useTransfer");
+const { beginTransfer, initialTransfer } = await import("./useTransfer");
 
 describe("beginTransfer", () => {
   it("starts a fresh transfer in the connecting phase", () => {
@@ -33,16 +33,5 @@ describe("beginTransfer", () => {
     expect(beginTransfer({ ...initialTransfer, phase: "waiting" }, "send", "c").phase).toBe(
       "waiting"
     );
-  });
-});
-
-describe("applyState", () => {
-  it("shows tailnet warming as connecting with a flag", () => {
-    const s = applyState(initialTransfer, "tailnet-warming");
-    expect(s.phase).toBe("connecting");
-    expect(s.warming).toBe(true);
-    const next = applyState(s, "connecting");
-    expect(next.phase).toBe("connecting");
-    expect(next.warming).toBe(false);
   });
 });

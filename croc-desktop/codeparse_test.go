@@ -53,10 +53,6 @@ func TestFriendlyTransferError(t *testing.T) {
 	// a relay that never answers in time: say where to look
 	cases = append(cases,
 		struct{ in, want string }{
-			"could not connect to 100.107.116.19:9009: 100.107.116.19:9009: comm.NewConnection failed: context deadline exceeded",
-			"The relay at 100.107.116.19:9009 did not answer in time. It is a Tailnet address: check that this device and the relay's device are both online in Tailscale (the Tailnet card in Settings), that the relay is running there, then try again",
-		},
-		struct{ in, want string }{
 			"could not connect to relay.example.com:9009: relay.example.com:9009: comm.NewConnection failed: context deadline exceeded",
 			"The relay at relay.example.com:9009 did not answer in time — check the relay address in Settings, that the relay is running and your network connection",
 		})
