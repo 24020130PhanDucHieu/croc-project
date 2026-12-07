@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"time"
 	"encoding/base64"
 	"fmt"
 	"mime"
@@ -315,10 +316,41 @@ func (a *App) StartReceive(code string, outDir string) error {
 	}
 	go func() {
 		err := cr.Receive()
+		// The handshake can fail once when the relay drops the first dial or the
+		// sender has not reached its room yet; nothing was transferred, so retry
+		// with a fresh client before reporting an error.
+		for try := 0; try < 2 && a.retryableHandshake(ctx, err); try++ {
+			a.logInfo("transfer", "secure channel failed (%s), retrying (%d/2)", err, try+1)
+			select {
+			case <-ctx.Done():
+			case <-time.After(1500 * time.Millisecond):
+			}
+			if ctx.Err() != nil {
+				break
+			}
+			next, nerr := croc.NewCtx(ctx, opts)
+			if nerr != nil {
+				break
+			}
+			next.SetHooks(a.tm.hooks())
+			a.tm.setClient(next)
+			err = next.Receive()
+		}
 		_ = os.Chdir(oldWd)
 		a.tm.finish(err)
 	}()
 	return nil
+}
+
+// retryableHandshake reports a receive that failed before the secure channel
+// existed, with nothing accepted yet and no cancel or timeout requested.
+func (a *App) retryableHandshake(ctx context.Context, err error) bool {
+	if err == nil || ctx.Err() != nil || !strings.Contains(err.Error(), "could not secure channel") {
+		return false
+	}
+	a.tm.mu.Lock()
+	defer a.tm.mu.Unlock()
+	return a.tm.lastAccept == nil && !a.tm.cancelRequested && !a.tm.timedOut && !a.tm.declined
 }
 
 func (a *App) CancelTransfer() {
