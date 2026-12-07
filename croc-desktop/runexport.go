@@ -52,6 +52,23 @@ func (a *App) OpenExportFolder() error {
 	if err != nil {
 		return err
 	}
+	return openDir(dir)
+}
+
+// OpenFolder opens an existing folder (the download folder after a receive)
+// in the system file manager.
+func (a *App) OpenFolder(path string) error {
+	st, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !st.IsDir() {
+		return fmt.Errorf("%s is not a folder", path)
+	}
+	return openDir(path)
+}
+
+func openDir(dir string) error {
 	switch runtime.GOOS {
 	case "windows":
 		return exec.Command("explorer", dir).Start()

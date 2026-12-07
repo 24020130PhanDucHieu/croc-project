@@ -37,3 +37,28 @@ export function createAdviceLoader(fetchAdvice: (paths: string[]) => Promise<Tec
     },
   };
 }
+
+export interface SendEstimate {
+  rawBytes: number;
+  wireBytes: number;
+  savedPct: number;
+  /** seconds to send at the measured link speed; null when the link is unknown */
+  seconds: number | null;
+  rawSeconds: number | null;
+}
+
+/** Before/after figures for the Send tab, from the sample the analysis took. */
+export function estimateSend(a: TechniqueAdvice | null | undefined): SendEstimate | null {
+  const raw = a?.totalBytes ?? 0;
+  if (!a || raw <= 0 || a.class === "unknown" || a.class === "tiny") return null;
+  const ratio = Math.min(1, Math.max(0, a.sampleRatio));
+  const wire = Math.round(raw * ratio);
+  const link = a.linkMBps > 0 ? a.linkMBps * 1e6 : 0;
+  return {
+    rawBytes: raw,
+    wireBytes: wire,
+    savedPct: Math.round((1 - ratio) * 100),
+    seconds: link ? wire / link : null,
+    rawSeconds: link ? raw / link : null,
+  };
+}

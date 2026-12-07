@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { App as Backend, RelayState, onEvent } from "../api";
+import { App as Backend, RelayState, SpeedTestResult, onEvent } from "../api";
 import { useT } from "../i18n";
 
 function errMsg(e: unknown): string {
@@ -14,6 +14,20 @@ export default function RelayView() {
   const [state, setState] = useState<RelayState>({ running: false });
   const [error, setError] = useState<string | null>(null);
   const [lan, setLan] = useState<string[]>([]);
+  const [speed, setSpeed] = useState<SpeedTestResult | null>(null);
+  const [speedBusy, setSpeedBusy] = useState(false);
+  const [speedErr, setSpeedErr] = useState<string | null>(null);
+  const runSpeed = async () => {
+    setSpeedBusy(true);
+    setSpeedErr(null);
+    try {
+      setSpeed(await Backend.RunSpeedTest());
+    } catch (e) {
+      setSpeedErr(errMsg(e));
+    } finally {
+      setSpeedBusy(false);
+    }
+  };
   useEffect(() => {
     Backend.GetLanAddresses()
       .then((a) => setLan(a ?? []))
@@ -55,6 +69,34 @@ export default function RelayView() {
   return (
     <div className="view">
       <h2 className="view-title">{t("relay.title")}</h2>
+      <section className="card" aria-labelledby="relay-speed">
+        <header className="panel-head">
+          <h3 id="relay-speed" className="panel-title">
+            {t("speed.title")}
+          </h3>
+        </header>
+        <p className="hint">{t("speed.hint")}</p>
+        {speed && (
+          <dl className="speed-result">
+            <dt>{t("speed.relay")}</dt>
+            <dd>{speed.relay}</dd>
+            <dt>{t("speed.rtt")}</dt>
+            <dd>{speed.rttMedianMs.toFixed(0)} ms</dd>
+            <dt>{t("speed.mbps")}</dt>
+            <dd>
+              {speed.mbps.toFixed(1)} Mbps ({(speed.mbps / 8).toFixed(2)} MB/s)
+            </dd>
+            <dt>{t("speed.duration")}</dt>
+            <dd>{(speed.durationMs / 1000).toFixed(2)} s</dd>
+          </dl>
+        )}
+        {speedErr && <p className="error-text">{speedErr}</p>}
+        <div className="card-actions">
+          <button className="btn btn-primary" onClick={runSpeed} disabled={speedBusy}>
+            {speedBusy ? t("speed.running") : t("speed.run")}
+          </button>
+        </div>
+      </section>
       <section className="card" aria-labelledby="relay-local">
         <header className="panel-head">
           <h3 id="relay-local" className="panel-title">

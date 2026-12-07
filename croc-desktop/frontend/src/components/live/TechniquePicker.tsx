@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { App as Backend, Technique, TechniqueAdvice, TechniquePreset } from "../../api";
+import { App as Backend, formatBytes, Technique, TechniqueAdvice, TechniquePreset } from "../../api";
 import { TECHNIQUE_KEYS } from "../../live";
 import { useT } from "../../i18n";
+import { estimateSend } from "../../autotech";
 
 const FALLBACK: Technique = {
   adaptive: true,
@@ -35,6 +36,7 @@ export default function TechniquePicker({
   analyzing?: boolean;
 }) {
   const t = useT();
+  const estimate = estimateSend(advice);
   const [presets, setPresets] = useState<TechniquePreset[]>([]);
   useEffect(() => {
     Backend.GetTechniquePresets()
@@ -79,6 +81,22 @@ export default function TechniquePicker({
       {auto && (
         <p className="hint technique-advice" aria-live="polite">
           {analyzing ? t("tech.auto.analyzing") : advice ? advice.reason : t("tech.auto.waiting")}
+        </p>
+      )}
+      {auto && !analyzing && estimate && (
+        <p className="hint technique-estimate">
+          {t("tech.estimate", {
+            raw: formatBytes(estimate.rawBytes),
+            wire: formatBytes(estimate.wireBytes),
+            pct: String(estimate.savedPct),
+          })}
+          {estimate.seconds !== null && estimate.rawSeconds !== null
+            ? " " +
+              t("tech.estimateTime", {
+                t1: estimate.seconds.toFixed(1),
+                t0: estimate.rawSeconds.toFixed(1),
+              })
+            : ""}
         </p>
       )}
       <details className="disclosure-inline" key={auto ? "auto" : "manual"} open={!auto}>

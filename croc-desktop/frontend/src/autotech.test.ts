@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { TechniqueAdvice } from "./api";
-import { createAdviceLoader, nextAuto } from "./autotech";
+import { createAdviceLoader, estimateSend, nextAuto } from "./autotech";
 
 type WailsApp = typeof import("./api").App;
 
@@ -96,5 +96,24 @@ describe("createAdviceLoader", () => {
     loader.cancel();
     await new Promise((r) => setTimeout(r, 0));
     expect(seen).toEqual([]);
+  });
+});
+
+describe("estimateSend", () => {
+  const base = {
+    tech: {} as never, class: "compressible" as const, reason: "", linkMBps: 10,
+    linkSource: "", sampleRatio: 0.25, totalBytes: 100e6, entropy: 3,
+  };
+  it("computes saving and times", () => {
+    const e = estimateSend(base)!;
+    expect(e.wireBytes).toBe(25e6);
+    expect(e.savedPct).toBe(75);
+    expect(e.seconds).toBeCloseTo(2.5);
+    expect(e.rawSeconds).toBeCloseTo(10);
+  });
+  it("has no time when the link is unknown and nothing for tiny/unknown", () => {
+    expect(estimateSend({ ...base, linkMBps: 0 })!.seconds).toBeNull();
+    expect(estimateSend({ ...base, class: "tiny" })).toBeNull();
+    expect(estimateSend(null)).toBeNull();
   });
 });

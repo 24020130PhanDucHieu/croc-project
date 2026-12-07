@@ -55,6 +55,7 @@ func (a *App) analyze(paths []string, inject *injectedLink) techniqueAdvice {
 	}
 	advice := decideWithLimit(sample, link, known, limit)
 	advice.LinkSource = source
+	advice.TotalBytes = sample.TotalBytes
 	if limit > 0 && advice.LinkMBps == 0 { // the limit decided, not a measured link
 		advice.LinkSource = "giới hạn upload (tính trên dữ liệu gốc)"
 	}

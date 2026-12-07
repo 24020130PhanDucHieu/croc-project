@@ -275,6 +275,14 @@ export function OpenExportFolder(): $CancellablePromise<void> {
 }
 
 /**
+ * OpenFolder opens an existing folder (the download folder after a receive)
+ * in the system file manager.
+ */
+export function OpenFolder(path: string): $CancellablePromise<void> {
+    return $Call.ByID(3894305329, path);
+}
+
+/**
  * PathsIsDir reports which of the given paths are directories, so the UI can
  * show folder icons for them.
  */
@@ -327,6 +335,18 @@ export function RunCompare(paths: string[], kind: string, rateMbps: number, size
  */
 export function RunQuickBenchmark(kind: string, rateMbps: number, sizeMB: number): $CancellablePromise<void> {
     return $Call.ByID(157939996, kind, rateMbps, sizeMB);
+}
+
+/**
+ * RunSpeedTest measures the configured relay. It holds the transfer slot, so it
+ * refuses while a transfer or benchmark runs. A single figure covers both
+ * directions: sender and receiver run on this machine, so the data crosses the
+ * same link twice.
+ */
+export function RunSpeedTest(): $CancellablePromise<$models.SpeedTestResult> {
+    return $Call.ByID(281353925).then(($result: any) => {
+        return $$createType20($result);
+    });
 }
 
 export function SaveSettings(s: $models.Settings): $CancellablePromise<void> {
@@ -398,3 +418,4 @@ const $$createType16 = $models.Settings.createFrom;
 const $$createType17 = $models.techniquePreset.createFrom;
 const $$createType18 = $Create.Array($$createType17);
 const $$createType19 = $Create.Array($$createType14);
+const $$createType20 = $models.SpeedTestResult.createFrom;

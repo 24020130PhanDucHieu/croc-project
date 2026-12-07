@@ -29,6 +29,7 @@ type techniqueAdvice struct {
 	LinkMBps    float64        `json:"linkMBps"`   // 0 when unknown
 	LinkSource  string         `json:"linkSource"` // filled in by the caller
 	SampleRatio float64        `json:"sampleRatio"`
+	TotalBytes  int64          `json:"totalBytes"` // raw size of the analysed files
 	Entropy     float64        `json:"entropy"`
 }
 

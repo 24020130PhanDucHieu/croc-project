@@ -33,6 +33,8 @@ type WailsApp = {
   StartRelay(ports: string[], password: string): Promise<void>;
   StopRelay(): Promise<void>;
   GetRelayState(): Promise<RelayState>;
+  RunSpeedTest(): Promise<SpeedTestResult>;
+  OpenFolder(path: string): Promise<void>;
   RunQuickBenchmark(kind: string, rateMbps: number, sizeMB: number): Promise<void>;
   CancelBenchmark(): Promise<void>;
   GetRecordedBenchmarks(): Promise<RecordedBenchmarks>;
@@ -99,6 +101,16 @@ const previewStub: Partial<WailsApp> = {
     }),
   GetDefaultDownloadDir: () => Promise.resolve(""),
   GetRelayState: () => Promise.resolve({ running: false }),
+  RunSpeedTest: () =>
+    Promise.resolve({
+      relay: "preview",
+      rttMs: [30, 31, 29, 32, 30],
+      rttMedianMs: 30,
+      mbps: 42.5,
+      bytes: 4194304,
+      durationMs: 790,
+    }),
+  OpenFolder: () => Promise.resolve(),
   // the same file the Go backend embeds, so the preview shows real numbers
   GetRecordedBenchmarks: () =>
     import("../../benchdata/summary.json").then((m) => m.default as RecordedBenchmarks),
@@ -565,6 +577,15 @@ export interface AppInfo {
   defaultRelay6: string;
 }
 
+export interface SpeedTestResult {
+  relay: string;
+  rttMs: number[];
+  rttMedianMs: number;
+  mbps: number;
+  bytes: number;
+  durationMs: number;
+}
+
 export interface RelayState {
   running: boolean;
   ports?: string[];
@@ -712,6 +733,7 @@ export interface TechniqueAdvice {
   linkMBps: number;
   linkSource: string;
   sampleRatio: number;
+  totalBytes?: number;
   entropy: number;
 }
 

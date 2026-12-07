@@ -207,6 +207,16 @@ export default function ReceiveView({
           <div>
             <p className="status status-ok">{t("status.complete")}</p>
             <p className="hint break-all">{t("receive.savedTo", { dir: outDir })}</p>
+            {outDir && (
+              <div className="btn-row">
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => Backend.OpenFolder(outDir).catch(() => {})}
+                >
+                  {t("recv.openFolder")}
+                </button>
+              </div>
+            )}
             {transfer.result?.files && transfer.result.files.length > 0 && (
               <div className="recv-files file-rows">
                 {transfer.result.files.map((f) => (
