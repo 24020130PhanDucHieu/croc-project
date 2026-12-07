@@ -544,7 +544,7 @@ func friendlyTransferError(msg string) string {
 	case strings.Contains(msg, "actively refused"), strings.Contains(msg, "connection refused"):
 		return "Couldn't reach the relay — check the relay address in Settings and your network connection"
 	case strings.Contains(msg, "could not secure channel"):
-		return "Couldn't establish a secure channel — double-check the code and try again"
+		return "Couldn't establish a secure channel — double-check the code, and that both machines use the same relay address and password (Settings), then try again"
 	case strings.Contains(msg, "found no addresses to connect"),
 		strings.Contains(msg, "could not reconnect to any relay"):
 		return "Couldn't reach the relay — check the relay address in Settings and your network connection"

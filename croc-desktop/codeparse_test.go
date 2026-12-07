@@ -43,7 +43,7 @@ func TestNormalizeCodeInput(t *testing.T) {
 func TestFriendlyTransferError(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"password mismatch", "The relay rejected the connection (password mismatch) — check the relay password in Settings"},
-		{"handshake failed: could not secure channel", "Couldn't establish a secure channel — double-check the code and try again"},
+		{"handshake failed: could not secure channel", "Couldn't establish a secure channel — double-check the code, and that both machines use the same relay address and password (Settings), then try again"},
 		{"could not reconnect to any relay: croc.example.com", "Couldn't reach the relay — check the relay address in Settings and your network connection"},
 		{"found no addresses to connect", "Couldn't reach the relay — check the relay address in Settings and your network connection"},
 		{"could not connect to 10.0.0.1:9009: got bad response: room full", "That code is already in use on the relay — wait a moment or pick a different code"},
