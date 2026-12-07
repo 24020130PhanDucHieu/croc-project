@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -500,6 +501,25 @@ func (t *transferManager) finish(err error) {
 	}
 }
 
+var couldNotConnect = regexp.MustCompile(`could not connect to (\S+?):(\d+)`)
+
+// relayTimeout explains a relay dial that ran out of time, naming the address
+// and, for a Tailnet address, the usual cause. "" when msg is not such an error.
+func relayTimeout(msg string) string {
+	if !strings.Contains(msg, "context deadline exceeded") && !strings.Contains(msg, "i/o timeout") {
+		return ""
+	}
+	m := couldNotConnect.FindStringSubmatch(msg)
+	if m == nil {
+		return ""
+	}
+	addr := m[1] + ":" + m[2]
+	if isTailnetAddr(strings.Trim(m[1], "[]")) {
+		return "The relay at " + addr + " did not answer in time. It is a Tailnet address: check that this device and the relay's device are both online in Tailscale (the Tailnet card in Settings), that the relay is running there, then try again"
+	}
+	return "The relay at " + addr + " did not answer in time — check the relay address in Settings, that the relay is running and your network connection"
+}
+
 // connectionDropped reports whether a handshake error came from the network
 // (timeout, reset, closed socket) rather than from a wrong code.
 func connectionDropped(msg string) bool {
@@ -523,6 +543,8 @@ func friendlyTransferError(msg string) string {
 		return "The relay rejected the connection (password mismatch) — check the relay password in Settings"
 	case strings.Contains(msg, "could not secure channel") && connectionDropped(msg):
 		return "The connection to the relay dropped before the transfer could start — check the network and the relay, then try again"
+	case relayTimeout(msg) != "":
+		return relayTimeout(msg)
 	case strings.Contains(msg, "actively refused"), strings.Contains(msg, "connection refused"):
 		return "Couldn't reach the relay — check the relay address in Settings and your network connection"
 	case strings.Contains(msg, "could not secure channel"):
