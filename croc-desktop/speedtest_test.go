@@ -66,3 +66,20 @@ func TestOpenFolderRejectsMissingPath(t *testing.T) {
 		t.Fatal("file accepted as folder")
 	}
 }
+
+func TestApplyBuiltinRelay(t *testing.T) {
+	BuiltinRelay, BuiltinRelayPass = "1.2.3.4:8080", "pw"
+	defer func() { BuiltinRelay, BuiltinRelayPass = "", "" }()
+	for _, old := range []string{"127.0.0.1:9009", "localhost:9009", "croc.schollz.com:9009", ""} {
+		s := Settings{RelayAddress: old, RelayPassword: "x"}
+		applyBuiltinRelay(&s)
+		if s.RelayAddress != "1.2.3.4:8080" || s.RelayPassword != "pw" {
+			t.Errorf("%q not migrated: %+v", old, s)
+		}
+	}
+	s := Settings{RelayAddress: "9.9.9.9:9009", RelayPassword: "mine"}
+	applyBuiltinRelay(&s)
+	if s.RelayAddress != "9.9.9.9:9009" || s.RelayPassword != "mine" {
+		t.Errorf("user relay overwritten: %+v", s)
+	}
+}

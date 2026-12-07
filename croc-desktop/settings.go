@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"context"
 	"encoding/json"
 	"os"
@@ -87,6 +88,26 @@ func settingsFile() (string, error) {
 	return filepath.Join(dir, "croc-desktop.json"), nil
 }
 
+// applyBuiltinRelay moves a saved setting that still points at the stock public
+// relay or at this machine (leftovers of older builds) to the build's own
+// relay. A relay the user chose themselves is left alone.
+func applyBuiltinRelay(s *Settings) {
+	if BuiltinRelay == "" {
+		return
+	}
+	host, _, err := net.SplitHostPort(strings.TrimSpace(s.RelayAddress))
+	if err != nil {
+		host = strings.TrimSpace(s.RelayAddress)
+	}
+	if s.RelayAddress == "" || s.RelayAddress == models.DEFAULT_RELAY || isLoopbackHost(host) {
+		s.RelayAddress = BuiltinRelay
+		s.RelayAddress6 = models.DEFAULT_RELAY6
+		if BuiltinRelayPass != "" {
+			s.RelayPassword = BuiltinRelayPass
+		}
+	}
+}
+
 func loadSettings() Settings {
 	s := defaultSettings()
 	f, err := settingsFile()
@@ -105,6 +126,7 @@ func loadSettings() Settings {
 	}
 	// keep defaults for anything missing from the file
 	_ = json.Unmarshal(b, &s)
+	applyBuiltinRelay(&s)
 	// one-shot migrate: persist under the current name so upgrades keep
 	// working without relying on the legacy path forever
 	if fromLegacy {
