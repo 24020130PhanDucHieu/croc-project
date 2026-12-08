@@ -1,0 +1,9 @@
+croc-desktop cho Linux (Linux Mint 22 / Ubuntu 24.04, 64-bit)
+
+1. Cai thu vien chay (mot lan):
+   sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0
+2. Cap quyen chay va mo:
+   chmod +x croc-desktop-linux
+   ./croc-desktop-linux
+3. Vao Cai dat: relay da co san 20.2.64.131:8080, nhap mat khau relay mot lan
+   (ban rieng da co san mat khau).
