@@ -31,5 +31,5 @@ export const TECHNIQUE_KEYS: (keyof Technique)[] = [
 ];
 
 export function techniqueChips(t: Technique): { key: keyof Technique; on: boolean }[] {
-  return TECHNIQUE_KEYS.map((key) => ({ key, on: t[key] }));
+  return TECHNIQUE_KEYS.map((key) => ({ key, on: Boolean(t[key]) }));
 }

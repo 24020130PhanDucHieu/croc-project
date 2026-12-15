@@ -1140,6 +1140,8 @@ export class techniqueAdvice {
      */
     "totalBytes": number;
     "entropy": number;
+    "repack": boolean;
+    "repackSaving": number;
 
     /** Creates a new techniqueAdvice instance. */
     constructor($$source: Partial<techniqueAdvice> = {}) {
@@ -1166,6 +1168,12 @@ export class techniqueAdvice {
         }
         if (!("entropy" in $$source)) {
             this["entropy"] = 0;
+        }
+        if (!("repack" in $$source)) {
+            this["repack"] = false;
+        }
+        if (!("repackSaving" in $$source)) {
+            this["repackSaving"] = 0;
         }
 
         Object.assign(this, $$source);

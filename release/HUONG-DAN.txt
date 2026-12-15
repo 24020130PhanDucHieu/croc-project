@@ -14,6 +14,9 @@ CROC-DESKTOP - CHAY TREN MAY KHAC
 3) Gui file:  tab "Gui" -> chon file -> chon "Ky thuat dung cho lan truyen nay"
    (mac dinh la "Tu dong": app phan tich file va toc do duong truyen roi tu chon;
    hoac bo san: Toi uu / croc goc / Chi S2) -> bam Gui. Ma hien ra, doc cho nguoi nhan.
+   Tuy chon "Giai nen roi nen lai" (mac dinh TAT) danh cho file zip/Office (.docx, .xlsx,
+   .pptx, .zip, .odt): ca hai may can cung phien ban moi; file khoi phuc mo binh thuong
+   nhung khong giong het tung byte file goc.
    Trong luc gui, ngay trong tab Gui ban thay: toc do thoi gian thuc, duong truyen,
    tung chunk (codec, byte truoc/sau, entropy), bo dieu khien va cac quyet dinh.
 

@@ -166,6 +166,11 @@ export class Technique {
      */
     "pipeline": boolean;
 
+    /**
+     * Repack: unpack zip-based files and recompress with strong zstd before sending.
+     */
+    "repack"?: boolean;
+
     /** Creates a new Technique instance. */
     constructor($$source: Partial<Technique> = {}) {
         if (!("adaptive" in $$source)) {

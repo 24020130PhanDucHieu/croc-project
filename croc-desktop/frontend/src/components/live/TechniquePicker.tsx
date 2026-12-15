@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { App as Backend, formatBytes, Technique, TechniqueAdvice, TechniquePreset } from "../../api";
 import { TECHNIQUE_KEYS } from "../../live";
 import { useT } from "../../i18n";
-import { estimateSend } from "../../autotech";
+import { estimateSend, formatRepackSaving } from "../../autotech";
 
 const FALLBACK: Technique = {
   adaptive: true,
@@ -10,6 +10,7 @@ const FALLBACK: Technique = {
   backoff: true,
   zstdBest: true,
   pipeline: false,
+  repack: false,
 };
 
 const same = (a: Technique, b: Technique) => TECHNIQUE_KEYS.every((k) => a[k] === b[k]);
@@ -37,6 +38,7 @@ export default function TechniquePicker({
 }) {
   const t = useT();
   const estimate = estimateSend(advice);
+  const repackSaving = formatRepackSaving(advice?.repackSaving);
   const [presets, setPresets] = useState<TechniquePreset[]>([]);
   useEffect(() => {
     Backend.GetTechniquePresets()
@@ -99,6 +101,22 @@ export default function TechniquePicker({
             : ""}
         </p>
       )}
+      {repackSaving && (
+        <p className="hint technique-repack">
+          {t("tech.repackSaving", { saving: repackSaving })}
+        </p>
+      )}
+      <div className="technique-repack-toggle">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={Boolean(value.repack)}
+            onChange={(e) => set("repack", e.target.checked)}
+          />
+          <span className="technique-name">{t("tech.repack")}</span>
+        </label>
+        <span className="technique-desc">{t("tech.repack.desc")}</span>
+      </div>
       <details className="disclosure-inline" key={auto ? "auto" : "manual"} open={!auto}>
         <summary>{t("tech.customize")}</summary>
         <ul className="technique-list">

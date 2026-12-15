@@ -65,7 +65,7 @@ export default function SendView({
     }
     loader.load(paths, (a) => {
       setAnalysed({ paths, advice: a });
-      if (a) setTech(a.tech);
+      if (a) setTech({ ...a.tech, repack: Boolean(a.repack) });
     });
     return () => loader.cancel();
   }, [auto, paths]);

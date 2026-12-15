@@ -1,7 +1,10 @@
 # croc-project — croc-desktop với nén thích ứng theo từng chunk
 
 Ứng dụng gửi/nhận file dựa trên croc, thêm bộ điều khiển nén thích ứng theo từng chunk
-(chọn codec theo tốc độ nén, tỉ lệ nén và tốc độ đường truyền), giao diện tiếng Việt,
+(chọn codec theo tốc độ nén, tỉ lệ nén và tốc độ đường truyền), chế độ giải nén rồi nén lại
+thông minh cho file zip/Office (mặc định tắt; chế độ Tự động chỉ bật khi tiết kiệm ≥ 15% và
+giảm thời gian truyền; hai máy cần cùng phiên bản mới và file khôi phục mở bình thường nhưng
+không giống hệt từng byte file gốc), giao diện tiếng Việt,
 theo dõi trực tiếp từng chunk và so sánh các kỹ thuật ngay trong tab Gửi.
 
 ## Chạy ngay (Windows 10/11)

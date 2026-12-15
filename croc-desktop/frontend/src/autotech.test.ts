@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { TechniqueAdvice } from "./api";
-import { createAdviceLoader, estimateSend, nextAuto } from "./autotech";
+import { createAdviceLoader, estimateSend, formatRepackSaving, nextAuto } from "./autotech";
 
 type WailsApp = typeof import("./api").App;
 
@@ -115,5 +115,17 @@ describe("estimateSend", () => {
     expect(estimateSend({ ...base, linkMBps: 0 })!.seconds).toBeNull();
     expect(estimateSend({ ...base, class: "tiny" })).toBeNull();
     expect(estimateSend(null)).toBeNull();
+  });
+});
+
+describe("formatRepackSaving", () => {
+  it("formats savings >= 1 MB as ~X MB", () => {
+    expect(formatRepackSaving(12 * 1024 * 1024)).toBe("~12 MB");
+    expect(formatRepackSaving(1.4 * 1024 * 1024)).toBe("~1 MB");
+  });
+  it("returns null when saving is below 1 MB or missing", () => {
+    expect(formatRepackSaving(512 * 1024)).toBeNull();
+    expect(formatRepackSaving(0)).toBeNull();
+    expect(formatRepackSaving(undefined)).toBeNull();
   });
 });

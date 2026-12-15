@@ -62,3 +62,11 @@ export function estimateSend(a: TechniqueAdvice | null | undefined): SendEstimat
     rawSeconds: link ? raw / link : null,
   };
 }
+
+const ONE_MB = 1 << 20;
+
+/** Formats estimated smart-repack wire savings, hiding values below 1 MB. */
+export function formatRepackSaving(savingBytes: number | null | undefined): string | null {
+  if (!savingBytes || savingBytes < ONE_MB) return null;
+  return `~${Math.round(savingBytes / ONE_MB)} MB`;
+}

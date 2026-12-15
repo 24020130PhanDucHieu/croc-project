@@ -725,6 +725,7 @@ export interface Technique {
   backoff: boolean;
   zstdBest: boolean;
   pipeline: boolean;
+  repack?: boolean;
 }
 
 /** what the backend recommends for the files about to be sent */
@@ -737,6 +738,8 @@ export interface TechniqueAdvice {
   sampleRatio: number;
   totalBytes?: number;
   entropy: number;
+  repack?: boolean;
+  repackSaving?: number;
 }
 
 const FULL_TECH: Technique = {
@@ -767,6 +770,18 @@ function previewAdvice(paths: string[]): TechniqueAdvice {
   });
   if (paths.length === 0)
     return make("unknown", true, "Chưa chọn file: dùng cấu hình mặc định.", 1, 0);
+  if (["docx", "xlsx", "pptx", "odt"].includes(ext))
+    return {
+      ...make(
+        "incompressible",
+        false,
+        "Dữ liệu đã nén (entropy ~7,9 bit/byte). Giải nén rồi nén lại tiết kiệm ~12 MB (máy nhận cần cùng phiên bản mới; file khôi phục mở bình thường nhưng không giống hệt từng byte file gốc).",
+        1,
+        7.9
+      ),
+      repack: true,
+      repackSaving: 12 * 1024 * 1024,
+    };
   if (["log", "json", "csv", "sql", "html", "go", "txt"].includes(ext))
     return make(
       "compressible",
