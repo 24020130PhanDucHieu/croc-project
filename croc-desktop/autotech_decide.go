@@ -23,14 +23,16 @@ var unknownLinkGrid = []float64{1, 10, 100}
 
 // techniqueAdvice is what the Send tab shows and applies.
 type techniqueAdvice struct {
-	Tech        croc.Technique `json:"tech"`
-	Class       string         `json:"class"` // incompressible | light | compressible | tiny | unknown
-	Reason      string         `json:"reason"`
-	LinkMBps    float64        `json:"linkMBps"`   // 0 when unknown
-	LinkSource  string         `json:"linkSource"` // filled in by the caller
-	SampleRatio float64        `json:"sampleRatio"`
-	TotalBytes  int64          `json:"totalBytes"` // raw size of the analysed files
-	Entropy     float64        `json:"entropy"`
+	Tech         croc.Technique `json:"tech"`
+	Class        string         `json:"class"` // incompressible | light | compressible | tiny | unknown
+	Reason       string         `json:"reason"`
+	LinkMBps     float64        `json:"linkMBps"`   // 0 when unknown
+	LinkSource   string         `json:"linkSource"` // filled in by the caller
+	SampleRatio  float64        `json:"sampleRatio"`
+	TotalBytes   int64          `json:"totalBytes"` // raw size of the analysed files
+	Entropy      float64        `json:"entropy"`
+	Repack       bool           `json:"repack"`
+	RepackSaving float64        `json:"repackSaving"`
 }
 
 // cheapSet is the controller with S2 and the entropy skip but without the
@@ -100,6 +102,7 @@ func decideTechnique(s dataSample, linkMBps float64, linkKnown bool) techniqueAd
 		a.Tech = cheapSet()
 		a.Reason = fmt.Sprintf("Dữ liệu gần như không nén được (entropy %.1f bit/byte, còn ~%.0f%%): bỏ nén mạnh để khỏi tốn CPU, bộ điều khiển sẽ gửi nguyên.",
 			s.Entropy, best*100)
+		applyRepackAdvice(&a, s, linkMBps, linkKnown)
 		return a
 	}
 
@@ -139,7 +142,35 @@ func decideTechnique(s dataSample, linkMBps float64, linkKnown bool) techniqueAd
 		a.Reason = fmt.Sprintf("Dữ liệu %s (%s). Chưa biết băng thông: tắt zstd mạnh vì thiệt hại tối đa nhỏ nhất trên dải 1–100 MB/s.",
 			className(a.Class), ratios)
 	}
+	applyRepackAdvice(&a, s, linkMBps, linkKnown)
 	return a
+}
+
+// applyRepackAdvice enables smart repack when estimated wire saving is >= 15%
+// and repacking time is smaller than the transmission time saved.
+func applyRepackAdvice(a *techniqueAdvice, s dataSample, linkMBps float64, linkKnown bool) {
+	if s.TotalBytes < tinyBytes || s.RepackBytes <= 0 || s.RepackRatio <= 0 || s.RepackMBps <= 0 {
+		return
+	}
+	saving := float64(s.RepackBytes) * (1 - s.RepackRatio)
+	if saving/float64(s.RepackBytes) < 0.15 {
+		return
+	}
+	effLink := linkMBps
+	if !linkKnown {
+		effLink = unknownLinkGrid[0]
+	}
+	if float64(s.RepackBytes)/s.RepackMBps >= saving/effLink {
+		return
+	}
+	a.Repack = true
+	a.RepackSaving = saving
+	savingMB := saving / (1 << 20)
+	if linkKnown {
+		a.Reason += fmt.Sprintf(" Giải nén rồi nén lại tiết kiệm ~%.1f MB (máy nhận cần cùng phiên bản mới; file khôi phục mở bình thường nhưng không giống hệt từng byte file gốc).", savingMB)
+	} else {
+		a.Reason += fmt.Sprintf(" Chưa biết băng thông (ước tính ở mức %.0f MB/s): giải nén rồi nén lại tiết kiệm ~%.1f MB (máy nhận cần cùng phiên bản mới; file khôi phục mở bình thường nhưng không giống hệt từng byte file gốc).", effLink, savingMB)
+	}
 }
 
 // decideWithLimit is decideTechnique for a send with an upload limit. croc

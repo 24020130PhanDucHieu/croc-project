@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/schollz/croc/v11/src/croc"
@@ -99,5 +100,65 @@ func TestDecideInvalidLinkCountsAsUnknown(t *testing.T) {
 	a := decideTechnique(sampleLog, -3, true)
 	if a.LinkMBps != 0 || !a.Tech.ZstdBest {
 		t.Fatalf("a non-positive link speed must be treated as unknown: %+v", a)
+	}
+}
+
+func TestDecideRepackOnSlowLink(t *testing.T) {
+	s := sampleRandom
+	s.TotalBytes = 40 << 20
+	s.RepackBytes = 40 << 20
+	s.RepackRatio = 0.5
+	s.RepackMBps = 10
+
+	a := decideTechnique(s, 1, true)
+	if !a.Repack {
+		t.Fatalf("expected Repack=true on slow link, got %+v", a)
+	}
+	wantSaving := float64(40<<20) * 0.5
+	if a.RepackSaving != wantSaving {
+		t.Fatalf("RepackSaving = %.0f, want %.0f", a.RepackSaving, wantSaving)
+	}
+	if !strings.Contains(a.Reason, "phiên bản") || !strings.Contains(a.Reason, "từng byte") {
+		t.Fatalf("Reason must mention receiver version and non-byte-identical restore: %q", a.Reason)
+	}
+}
+
+func TestDecideNoRepackOnFastLink(t *testing.T) {
+	s := sampleRandom
+	s.TotalBytes = 40 << 20
+	s.RepackBytes = 40 << 20
+	s.RepackRatio = 0.5
+	s.RepackMBps = 2
+
+	a := decideTechnique(s, 100, true)
+	if a.Repack {
+		t.Fatalf("expected Repack=false on fast link, got %+v", a)
+	}
+}
+
+func TestDecideNoRepackWhenRatioAbove085(t *testing.T) {
+	s := sampleRandom
+	s.TotalBytes = 40 << 20
+	s.RepackBytes = 40 << 20
+	s.RepackRatio = 0.86
+	s.RepackMBps = 20
+
+	a := decideTechnique(s, 1, true)
+	if a.Repack {
+		t.Fatalf("expected Repack=false when RepackRatio > 0.85, got %+v", a)
+	}
+}
+
+func TestDecideNoRepackWhenTiny(t *testing.T) {
+	s := sampleRandom
+	s.Bytes = 512 << 10
+	s.TotalBytes = 512 << 10
+	s.RepackBytes = 512 << 10
+	s.RepackRatio = 0.4
+	s.RepackMBps = 20
+
+	a := decideTechnique(s, 1, true)
+	if a.Repack {
+		t.Fatalf("expected Repack=false when tiny (< 1 MiB), got %+v", a)
 	}
 }

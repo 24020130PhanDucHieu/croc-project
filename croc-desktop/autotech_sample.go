@@ -2,12 +2,14 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
 	"time"
 
+	"croc-desktop/repack"
 	"github.com/klauspost/compress/s2"
 	"github.com/klauspost/compress/zstd"
 	"github.com/schollz/croc/v11/src/compress"
@@ -18,9 +20,11 @@ const (
 	sampleChunk      = 32 << 10 // croc's chunk size, so the codecs are timed the way they run
 	sampleBudget     = 1 << 20  // bytes read in total
 	sampleMaxFiles   = 200      // files looked at when walking a folder
-	sampleMaxChosen  = sampleBudget / sampleChunk
-	measureMinTime   = 15 * time.Millisecond // keep timing above the clock's resolution
-	measureMaxPasses = 256
+	sampleMaxChosen      = sampleBudget / sampleChunk
+	measureMinTime       = 15 * time.Millisecond // keep timing above the clock's resolution
+	measureMaxPasses     = 256
+	repackSampleMaxFiles = 3
+	repackSampleMaxSize  = 8 << 20 // 8 MiB
 )
 
 // dataSample describes what a small, spread-out sample of the files looks
@@ -32,9 +36,12 @@ type dataSample struct {
 	Entropy    float64 `json:"entropy"`   // bits/byte, weighted by file size
 	S2Ratio    float64 `json:"s2Ratio"`   // compressed/raw, capped at 1 (stored fallback)
 	S2MBps     float64 `json:"s2MBps"`    // measured on this CPU, MB = 1e6 bytes
-	ZstdRatio  float64 `json:"zstdRatio"` // the stronger zstd level
-	ZstdMBps   float64 `json:"zstdMBps"`
-	Truncated  bool    `json:"truncated"` // limits or the deadline cut the sample short
+	ZstdRatio   float64 `json:"zstdRatio"` // the stronger zstd level
+	ZstdMBps    float64 `json:"zstdMBps"`
+	RepackRatio float64 `json:"repackRatio"` // packed/original over sampled zip files, 0 when none
+	RepackMBps  float64 `json:"repackMBps"`
+	RepackBytes int64   `json:"repackBytes"`
+	Truncated   bool    `json:"truncated"` // limits or the deadline cut the sample short
 }
 
 type sampleFile struct {
@@ -111,6 +118,7 @@ walk:
 	}
 
 	// too many files to read a chunk from each: take an even spread of them
+	allFiles := files
 	if len(files) > sampleMaxChosen {
 		out.Truncated = true
 		chosen := make([]sampleFile, 0, sampleMaxChosen)
@@ -191,7 +199,66 @@ walk:
 	zbuf := make([]byte, 0, sampleChunk*2)
 	zSizes, zSpeed := measureCodec(raw, func(src []byte) int { return len(enc.EncodeAll(src, zbuf[:0])) })
 	out.ZstdRatio, out.ZstdMBps = weightedRatio(chunks, zSizes), zSpeed
+	out.RepackBytes, out.RepackRatio, out.RepackMBps = sampleRepack(allFiles, expired)
 	return out, nil
+}
+
+// sampleRepack estimates repack compression ratio and throughput by packing up
+// to repackSampleMaxFiles zip-based files (<= 8 MiB each) into a temp directory.
+func sampleRepack(files []sampleFile, expired func() bool) (repackBytes int64, ratio float64, mbps float64) {
+	var candidates []sampleFile
+	for _, f := range files {
+		if expired() {
+			break
+		}
+		ok, err := repack.Detect(f.path)
+		if err != nil || !ok {
+			continue
+		}
+		repackBytes += f.size
+		if f.size <= repackSampleMaxSize && len(candidates) < repackSampleMaxFiles {
+			candidates = append(candidates, f)
+		}
+	}
+	if len(candidates) == 0 {
+		return repackBytes, 0, 0
+	}
+
+	tmpDir, err := os.MkdirTemp("", "croc-repack-sample-*")
+	if err != nil {
+		return repackBytes, 0, 0
+	}
+	defer os.RemoveAll(tmpDir)
+
+	var origSum, packedSum int64
+	var elapsed time.Duration
+	for i, f := range candidates {
+		if expired() {
+			break
+		}
+		tmpPack := filepath.Join(tmpDir, fmt.Sprintf("sample-%d.crocpack", i))
+		t0 := time.Now()
+		_, err := repack.Pack(f.path, tmpPack)
+		if err != nil {
+			continue
+		}
+		elapsed += time.Since(t0)
+		st, err := os.Stat(tmpPack)
+		_ = os.Remove(tmpPack)
+		if err != nil {
+			continue
+		}
+		origSum += f.size
+		packedSum += st.Size()
+	}
+	if origSum == 0 {
+		return repackBytes, 0, 0
+	}
+	secs := elapsed.Seconds()
+	if secs <= 0 {
+		secs = 1e-9
+	}
+	return repackBytes, float64(packedSum) / float64(origSum), float64(origSum) / secs / 1e6
 }
 
 // readSpread reads n chunks evenly spread over the file: the first at the
