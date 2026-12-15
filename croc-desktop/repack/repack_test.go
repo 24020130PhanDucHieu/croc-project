@@ -350,3 +350,200 @@ func TestDetect(t *testing.T) {
 		t.Fatalf("Detect(fakeXlsx) = (%v, %v), want (false, nil)", ok, err)
 	}
 }
+
+func TestRestorePreservesStoreMethod(t *testing.T) {
+	dir := t.TempDir()
+	srcZip := filepath.Join(dir, "doc.odt")
+	packed := filepath.Join(dir, "doc.odt.crocpack")
+	restored := filepath.Join(dir, "restored.odt")
+
+	mimeContent := []byte("application/vnd.oasis.opendocument.text")
+	payload := make([]byte, 100<<10) // ~100 KiB random data to avoid zip bomb ratio
+	if _, err := rand.Read(payload); err != nil {
+		t.Fatalf("rand.Read: %v", err)
+	}
+
+	f, err := os.Create(srcZip)
+	if err != nil {
+		t.Fatalf("create odt: %v", err)
+	}
+	zw := zip.NewWriter(f)
+	w1, err := zw.CreateHeader(&zip.FileHeader{
+		Name:     "mimetype",
+		Method:   zip.Store,
+		Modified: time.Date(2025, 1, 2, 3, 4, 6, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("create mimetype: %v", err)
+	}
+	if _, err := w1.Write(mimeContent); err != nil {
+		t.Fatalf("write mimetype: %v", err)
+	}
+	w2, err := zw.CreateHeader(&zip.FileHeader{
+		Name:     "content.xml",
+		Method:   zip.Deflate,
+		Modified: time.Date(2025, 1, 2, 3, 4, 8, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatalf("create content.xml: %v", err)
+	}
+	if _, err := w2.Write(payload); err != nil {
+		t.Fatalf("write content.xml: %v", err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("close zip: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close file: %v", err)
+	}
+
+	if _, err := Pack(srcZip, packed); err != nil {
+		t.Fatalf("Pack failed: %v", err)
+	}
+	if err := Unpack(packed, restored); err != nil {
+		t.Fatalf("Unpack failed: %v", err)
+	}
+
+	zr, err := zip.OpenReader(restored)
+	if err != nil {
+		t.Fatalf("open restored zip: %v", err)
+	}
+	defer zr.Close()
+
+	if len(zr.File) != 2 {
+		t.Fatalf("member count = %d, want 2", len(zr.File))
+	}
+	if zr.File[0].Name != "mimetype" {
+		t.Fatalf("member[0].Name = %q, want %q", zr.File[0].Name, "mimetype")
+	}
+	if zr.File[0].Method != zip.Store {
+		t.Fatalf("member[0].Method = %d, want zip.Store (%d)", zr.File[0].Method, zip.Store)
+	}
+	if zr.File[1].Name != "content.xml" {
+		t.Fatalf("member[1].Name = %q, want %q", zr.File[1].Name, "content.xml")
+	}
+	if zr.File[1].Method != zip.Deflate {
+		t.Fatalf("member[1].Method = %d, want zip.Deflate (%d)", zr.File[1].Method, zip.Deflate)
+	}
+
+	rc0, err := zr.File[0].Open()
+	if err != nil {
+		t.Fatalf("open member[0]: %v", err)
+	}
+	got0, err := io.ReadAll(rc0)
+	rc0.Close()
+	if err != nil {
+		t.Fatalf("read member[0]: %v", err)
+	}
+	if !bytes.Equal(got0, mimeContent) {
+		t.Fatalf("mimetype content mismatch")
+	}
+
+	rc1, err := zr.File[1].Open()
+	if err != nil {
+		t.Fatalf("open member[1]: %v", err)
+	}
+	got1, err := io.ReadAll(rc1)
+	rc1.Close()
+	if err != nil {
+		t.Fatalf("read member[1]: %v", err)
+	}
+	if !bytes.Equal(got1, payload) {
+		t.Fatalf("content.xml content mismatch")
+	}
+}
+
+func TestUnpackTruncatedPack(t *testing.T) {
+	dir := t.TempDir()
+	srcZip := filepath.Join(dir, "sample.docx")
+	packed := filepath.Join(dir, "sample.docx.crocpack")
+	truncated := filepath.Join(dir, "truncated.crocpack")
+	dstZip := filepath.Join(dir, "restored.docx")
+
+	payload := make([]byte, 32<<10)
+	if _, err := rand.Read(payload); err != nil {
+		t.Fatalf("rand.Read: %v", err)
+	}
+	writeTestZip(t, srcZip, []testMember{
+		{name: "data.bin", content: payload, modTime: time.Now().UTC()},
+	})
+
+	if _, err := Pack(srcZip, packed); err != nil {
+		t.Fatalf("Pack failed: %v", err)
+	}
+	raw, err := os.ReadFile(packed)
+	if err != nil {
+		t.Fatalf("read packed: %v", err)
+	}
+	if err := os.WriteFile(truncated, raw[:len(raw)/2], 0o644); err != nil {
+		t.Fatalf("write truncated pack: %v", err)
+	}
+
+	if err := Unpack(truncated, dstZip); err == nil {
+		t.Fatal("expected error for truncated pack, got nil")
+	}
+	if _, statErr := os.Stat(dstZip); !os.IsNotExist(statErr) {
+		t.Fatalf("expected dstZip to be removed on truncated pack error")
+	}
+}
+
+func TestPackEmptyMember(t *testing.T) {
+	dir := t.TempDir()
+	srcZip := filepath.Join(dir, "empty.zip")
+	packed := filepath.Join(dir, "empty.zip.crocpack")
+	restored := filepath.Join(dir, "restored.zip")
+
+	t1 := time.Date(2025, 4, 1, 12, 0, 0, 0, time.UTC)
+	t2 := time.Date(2025, 4, 2, 12, 0, 0, 0, time.UTC)
+
+	writeTestZip(t, srcZip, []testMember{
+		{name: "empty.txt", content: nil, modTime: t1, isDir: false},
+		{name: "folder/", modTime: t2, isDir: true},
+	})
+
+	inflated, err := Pack(srcZip, packed)
+	if err != nil {
+		t.Fatalf("Pack failed: %v", err)
+	}
+	if inflated != 0 {
+		t.Fatalf("inflated = %d, want 0", inflated)
+	}
+	if err := Unpack(packed, restored); err != nil {
+		t.Fatalf("Unpack failed: %v", err)
+	}
+
+	zr, err := zip.OpenReader(restored)
+	if err != nil {
+		t.Fatalf("open restored zip: %v", err)
+	}
+	defer zr.Close()
+
+	if len(zr.File) != 2 {
+		t.Fatalf("member count = %d, want 2", len(zr.File))
+	}
+	if zr.File[0].Name != "empty.txt" || zr.File[0].FileInfo().IsDir() || zr.File[0].UncompressedSize64 != 0 {
+		t.Fatalf("member[0] = (name=%q, isDir=%v, size=%d), want regular empty file",
+			zr.File[0].Name, zr.File[0].FileInfo().IsDir(), zr.File[0].UncompressedSize64)
+	}
+	if zr.File[1].Name != "folder/" || !zr.File[1].FileInfo().IsDir() {
+		t.Fatalf("member[1] = (name=%q, isDir=%v), want directory",
+			zr.File[1].Name, zr.File[1].FileInfo().IsDir())
+	}
+}
+
+func TestPackCorruptZip(t *testing.T) {
+	dir := t.TempDir()
+	corrupt := filepath.Join(dir, "corrupt.xlsx")
+	dstPack := filepath.Join(dir, "corrupt.xlsx.crocpack")
+
+	if err := os.WriteFile(corrupt, []byte("not a valid zip file at all"), 0o644); err != nil {
+		t.Fatalf("write corrupt xlsx: %v", err)
+	}
+
+	if _, err := Pack(corrupt, dstPack); err == nil {
+		t.Fatal("expected error for corrupt xlsx, got nil")
+	}
+	if _, statErr := os.Stat(dstPack); !os.IsNotExist(statErr) {
+		t.Fatalf("expected dstPack not to be left behind on error")
+	}
+}

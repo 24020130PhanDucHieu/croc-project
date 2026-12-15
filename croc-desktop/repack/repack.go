@@ -51,12 +51,13 @@ type packHeader struct {
 }
 
 type packMember struct {
-	Name    string `json:"name"`
-	Size    int64  `json:"size"`
-	ModTime int64  `json:"modTime"`
-	Flags   uint16 `json:"flags,omitempty"`
-	Mode    uint32 `json:"mode,omitempty"`
-	IsDir   bool   `json:"isDir,omitempty"`
+	Name    string  `json:"name"`
+	Size    int64   `json:"size"`
+	ModTime int64   `json:"modTime"`
+	Flags   uint16  `json:"flags,omitempty"`
+	Method  *uint16 `json:"method,omitempty"`
+	Mode    uint32  `json:"mode,omitempty"`
+	IsDir   bool    `json:"isDir,omitempty"`
 }
 
 // Detect reports whether path looks like a zip-based file eligible for repacking
@@ -139,11 +140,13 @@ func Pack(src, dst string) (inflated int64, err error) {
 		declaredTotal += memberSize
 
 		isDir := f.FileInfo().IsDir() && memberSize == 0
+		method := f.Method
 		hdr.Members = append(hdr.Members, packMember{
 			Name:    f.Name,
 			Size:    memberSize,
 			ModTime: f.Modified.UTC().Unix(),
 			Flags:   f.Flags,
+			Method:  &method,
 			Mode:    uint32(f.Mode()),
 			IsDir:   isDir,
 		})
@@ -310,7 +313,11 @@ func Unpack(src, dstFile string) error {
 				fh.SetMode(os.ModeDir | 0o755)
 			}
 		} else {
-			fh.Method = zip.Deflate
+			if m.Method != nil && *m.Method == zip.Store {
+				fh.Method = zip.Store
+			} else {
+				fh.Method = zip.Deflate
+			}
 			if m.Mode != 0 {
 				fh.SetMode(fs.FileMode(m.Mode))
 			} else {
