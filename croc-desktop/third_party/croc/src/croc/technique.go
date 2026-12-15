@@ -17,6 +17,8 @@ type Technique struct {
 	ZstdBest bool `json:"zstdBest"`
 	// Pipeline: cost model max(compress, send) instead of their sum.
 	Pipeline bool `json:"pipeline"`
+	// Repack: unpack zip-based files and recompress with strong zstd before sending.
+	Repack bool `json:"repack,omitempty"`
 }
 
 // DefaultTechnique is what croc-desktop used before techniques were selectable.

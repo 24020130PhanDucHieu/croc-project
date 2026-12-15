@@ -384,3 +384,50 @@ func isSafeMemberName(name string) bool {
 	return true
 }
 
+// ReadOriginalName reads the CRPK1 header of packPath and returns the validated
+// original base filename stored when the pack was created.
+func ReadOriginalName(packPath string) (string, error) {
+	in, err := os.Open(packPath)
+	if err != nil {
+		return "", err
+	}
+	defer in.Close()
+
+	var magic [len(packMagic)]byte
+	if _, err := io.ReadFull(in, magic[:]); err != nil {
+		return "", fmt.Errorf("%w: read magic: %v", ErrUnsupported, err)
+	}
+	if string(magic[:]) != packMagic {
+		return "", fmt.Errorf("%w: invalid pack magic", ErrUnsupported)
+	}
+
+	var lenBuf [4]byte
+	if _, err := io.ReadFull(in, lenBuf[:]); err != nil {
+		return "", fmt.Errorf("%w: read header length: %v", ErrUnsupported, err)
+	}
+	hdrLen := binary.BigEndian.Uint32(lenBuf[:])
+	if hdrLen == 0 || hdrLen > maxHeaderSize {
+		return "", fmt.Errorf("%w: invalid header length %d", ErrUnsupported, hdrLen)
+	}
+
+	hdrBytes := make([]byte, hdrLen)
+	if _, err := io.ReadFull(in, hdrBytes); err != nil {
+		return "", fmt.Errorf("%w: read header: %v", ErrUnsupported, err)
+	}
+
+	var hdr packHeader
+	if err := json.Unmarshal(hdrBytes, &hdr); err != nil {
+		return "", fmt.Errorf("%w: parse header: %v", ErrUnsupported, err)
+	}
+
+	name := strings.TrimSpace(hdr.OriginalName)
+	if name == "" || strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, 0) ||
+		strings.Contains(name, "..") || filepath.IsAbs(name) || (len(name) >= 2 && name[1] == ':') {
+		return "", fmt.Errorf("%w: unsafe original name %q", ErrUnsupported, hdr.OriginalName)
+	}
+	base := filepath.Base(name)
+	if base != name || base == "." || base == ".." {
+		return "", fmt.Errorf("%w: unsafe original name %q", ErrUnsupported, hdr.OriginalName)
+	}
+	return base, nil
+}

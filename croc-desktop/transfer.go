@@ -91,6 +91,7 @@ type transferManager struct {
 	lastAccept   *acceptPayload
 	receiveDir   string
 	forceResend  bool // receive same-name, same-size files again instead of skipping them
+	overwrite    bool // replace existing files without prompting
 
 	// history records every transfer outcome; send-side metadata below is
 	// captured at start since the accept payload only exists on the receiver
@@ -389,6 +390,10 @@ func (t *transferManager) finish(err error) {
 	accept := t.lastAccept
 	text := t.receivedText
 	dir := t.receiveDir
+	overwrite := t.overwrite
+	forceResend := t.forceResend
+	overwriteCh := t.overwriteChan
+	ctx := t.ctx
 	t.stopWatchdogLocked()
 	cancelRequested := t.cancelRequested
 	declined := t.declined
@@ -443,12 +448,56 @@ func (t *transferManager) finish(err error) {
 		// include the received files so the UI can display them; text transfers
 		// show the message inline instead
 		if !payload.IsText && accept != nil {
-			for _, f := range accept.Files {
+			var restored map[string]string
+			var restoreFailed []string
+			if !isSender && dir != "" {
+				relFiles := make([]string, 0, len(accept.Files))
+				for _, f := range accept.Files {
+					relFiles = append(relFiles, filepath.Join(f.Folder, f.Name))
+				}
+				canOverwrite := func(dstPath string) bool {
+					if overwrite || forceResend {
+						return true
+					}
+					if overwriteCh == nil || ctx == nil {
+						return false
+					}
+					t.emitEvent(eventOverwrite, overwritePayload{Path: dstPath, ResumePct: 100})
+					select {
+					case ok := <-overwriteCh:
+						return ok
+					case <-ctx.Done():
+						return false
+					}
+				}
+				restored, restoreFailed = restoreRepackedWithPolicy(dir, relFiles, canOverwrite)
+			}
+			for i, f := range accept.Files {
+				rel := filepath.Join(f.Folder, f.Name)
+				path := filepath.Join(dir, f.Folder, f.Name)
+				size := f.Size
+				if dstPath, ok := restored[rel]; ok {
+					path = dstPath
+					if r, rerr := filepath.Rel(dir, dstPath); rerr == nil {
+						rel = r
+					} else {
+						rel = filepath.Base(dstPath)
+					}
+					if st, serr := os.Stat(dstPath); serr == nil {
+						size = st.Size()
+					}
+					accept.Files[i].Name = filepath.Base(dstPath)
+					accept.Files[i].Size = size
+				}
 				payload.Files = append(payload.Files, receivedFile{
-					Name: filepath.Join(f.Folder, f.Name),
-					Path: filepath.Join(dir, f.Folder, f.Name),
-					Size: f.Size,
+					Name: rel,
+					Path: path,
+					Size: size,
 				})
+			}
+			if len(restoreFailed) > 0 {
+				status = "error"
+				errMsg = fmt.Sprintf("Không khôi phục được file đã nén lại (%s); file .crocpack vẫn được giữ nguyên.", strings.Join(restoreFailed, ", "))
 			}
 		}
 	}

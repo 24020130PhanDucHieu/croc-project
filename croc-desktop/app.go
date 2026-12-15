@@ -143,9 +143,21 @@ func (a *App) StartSendWith(paths []string, tech croc.Technique) (string, error)
 	if len(paths) == 0 {
 		return "", fmt.Errorf("no files selected")
 	}
-	code, err := a.startSend(paths, "", nil, &tech)
+	sendPaths := paths
+	var cleanup func()
+	if tech.Repack {
+		staged, stageCleanup, err := stageRepack(paths)
+		if err != nil {
+			return "", err
+		}
+		sendPaths = staged
+		cleanup = stageCleanup
+	}
+	code, err := a.startSend(sendPaths, "", cleanup, &tech)
 	if err == nil { // remember only a choice that actually started a transfer
-		a.rememberTechnique(tech)
+		saved := tech
+		saved.Repack = false // keep repack default OFF for subsequent sends
+		a.rememberTechnique(saved)
 	}
 	return code, err
 }
@@ -192,10 +204,13 @@ func (a *App) relayPreflight() error {
 }
 
 func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *croc.Technique) (string, error) {
-	if err := a.relayPreflight(); err != nil {
-		if cleanup != nil {
+	started := false
+	defer func() {
+		if !started && cleanup != nil {
 			cleanup()
 		}
+	}()
+	if err := a.relayPreflight(); err != nil {
 		return "", err
 	}
 	ctx, err := a.tm.tryStart(true)
@@ -247,6 +262,7 @@ func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *c
 	} else {
 		a.logInfo("transfer", "sending %d item(s), code %s", len(paths), opts.SharedSecret)
 	}
+	started = true
 	go func() {
 		err := cr.Send(filesInfo, emptyFolders, totalFolders)
 		if cleanup != nil {
@@ -304,6 +320,7 @@ func (a *App) StartReceive(code string, outDir string) error {
 	a.settingsMu.Lock()
 	a.tm.mu.Lock()
 	a.tm.forceResend = a.settings.ForceResend
+	a.tm.overwrite = a.settings.Overwrite
 	a.tm.mu.Unlock()
 	a.settingsMu.Unlock()
 	a.logInfo("transfer", "receiving with code %s into %s", code, absDir)
