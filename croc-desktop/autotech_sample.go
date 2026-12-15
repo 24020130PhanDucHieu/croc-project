@@ -62,6 +62,7 @@ func sampleData(paths []string, deadline time.Duration) (dataSample, error) {
 	var out dataSample
 
 	var files []sampleFile
+	var topLevelFiles []sampleFile
 	add := func(p string, st fs.FileInfo) bool {
 		if !st.Mode().IsRegular() || st.Size() == 0 {
 			return true
@@ -84,6 +85,9 @@ walk:
 			return out, err
 		}
 		if !st.IsDir() {
+			if st.Mode().IsRegular() && st.Size() > 0 {
+				topLevelFiles = append(topLevelFiles, sampleFile{p, st.Size()})
+			}
 			if !add(p, st) {
 				break walk
 			}
@@ -118,7 +122,6 @@ walk:
 	}
 
 	// too many files to read a chunk from each: take an even spread of them
-	allFiles := files
 	if len(files) > sampleMaxChosen {
 		out.Truncated = true
 		chosen := make([]sampleFile, 0, sampleMaxChosen)
@@ -199,7 +202,7 @@ walk:
 	zbuf := make([]byte, 0, sampleChunk*2)
 	zSizes, zSpeed := measureCodec(raw, func(src []byte) int { return len(enc.EncodeAll(src, zbuf[:0])) })
 	out.ZstdRatio, out.ZstdMBps = weightedRatio(chunks, zSizes), zSpeed
-	out.RepackBytes, out.RepackRatio, out.RepackMBps = sampleRepack(allFiles, expired)
+	out.RepackBytes, out.RepackRatio, out.RepackMBps = sampleRepack(topLevelFiles, expired)
 	return out, nil
 }
 

@@ -548,7 +548,7 @@
   "tech.pipeline": "Mô hình chi phí pipeline",
   "tech.pipeline.desc": "Giả định nén và gửi chồng lên nhau (lấy max thay vì cộng). Thử nghiệm: kết quả đo lúc lời lúc lỗ.",
   "tech.repack": "Giải nén rồi nén lại (file zip/Office)",
-  "tech.repack.desc": "Tạm giải nén file .docx/.xlsx/.pptx/.zip/.odt rồi nén lại bằng zstd; máy nhận cần cùng phiên bản mới, file khôi phục mở bình thường nhưng không giống hệt từng byte file gốc.",
+  "tech.repack.desc": "Chỉ áp dụng cho file chọn trực tiếp (không áp dụng cho nội dung bên trong thư mục): tạm giải nén .docx/.xlsx/.pptx/.zip/.odt rồi nén lại bằng zstd; máy nhận cần cùng phiên bản mới, file khôi phục mở bình thường nhưng không giống hệt từng byte file gốc.",
   "tech.repackSaving": "Giải nén rồi nén lại: tiết kiệm {saving}, máy nhận cần cùng phiên bản (file khôi phục mở bình thường, không giống hệt từng byte).",
   "tech.title": "Kỹ thuật dùng cho lần truyền này",
   "tech.zstdBest": "zstd mạnh hơn",

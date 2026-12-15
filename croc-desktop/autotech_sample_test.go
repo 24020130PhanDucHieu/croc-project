@@ -132,3 +132,35 @@ func TestSampleDeadlineTruncates(t *testing.T) {
 		t.Fatal("an expired deadline must mark the sample truncated")
 	}
 }
+
+func TestSampleRepackIgnoresFilesInsideFolders(t *testing.T) {
+	dir := t.TempDir()
+	makePackableXlsx(t, filepath.Join(dir, "a.xlsx"))
+	makePackableXlsx(t, filepath.Join(dir, "b.xlsx"))
+
+	s, err := sampleData([]string{dir}, 5*time.Second)
+	if err != nil {
+		t.Fatalf("sampleData: %v", err)
+	}
+	if s.RepackBytes != 0 {
+		t.Fatalf("expected RepackBytes == 0 for folder contents, got %d", s.RepackBytes)
+	}
+	advice := decideTechnique(s, 1, true)
+	if advice.Repack {
+		t.Fatalf("expected advice.Repack == false for folder contents, got %+v", advice)
+	}
+}
+
+func TestSampleRepackCountsTopLevelFiles(t *testing.T) {
+	dir := t.TempDir()
+	xlsx := filepath.Join(dir, "top.xlsx")
+	makePackableXlsx(t, xlsx)
+
+	s, err := sampleData([]string{xlsx}, 5*time.Second)
+	if err != nil {
+		t.Fatalf("sampleData: %v", err)
+	}
+	if s.RepackBytes <= 0 {
+		t.Fatalf("expected RepackBytes > 0 for directly selected xlsx, got %d", s.RepackBytes)
+	}
+}

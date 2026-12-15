@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"croc-desktop/repack"
 	"github.com/schollz/croc/v11/src/croc"
 )
 
@@ -222,5 +223,172 @@ func TestRepackedTransferEndToEnd(t *testing.T) {
 	}
 	checkMember(0, "xl/worksheets/sheet1.xml", wantXML)
 	checkMember(1, "xl/media/chart.bin", wantBin)
+}
+
+func TestRestoreDoesNotBlockWhenTargetExists(t *testing.T) {
+	dir := t.TempDir()
+	srcXlsx := filepath.Join(t.TempDir(), "existing.xlsx")
+	makePackableXlsx(t, srcXlsx)
+
+	packPath := filepath.Join(dir, "existing.xlsx.crocpack")
+	if _, err := repack.Pack(srcXlsx, packPath); err != nil {
+		t.Fatalf("repack.Pack: %v", err)
+	}
+
+	targetPath := filepath.Join(dir, "existing.xlsx")
+	oldContent := []byte("original-file-must-stay-untouched")
+	if err := os.WriteFile(targetPath, oldContent, 0o644); err != nil {
+		t.Fatalf("write existing target: %v", err)
+	}
+
+	// 1) Direct restoreRepackedWithPolicy must return quickly when overwrite is denied.
+	donePolicy := make(chan []string, 1)
+	go func() {
+		_, failed := restoreRepackedWithPolicy(dir, []string{"existing.xlsx.crocpack"}, func(string) bool { return false })
+		donePolicy <- failed
+	}()
+	select {
+	case failed := <-donePolicy:
+		if len(failed) != 1 || failed[0] != "existing.xlsx.crocpack" {
+			t.Fatalf("failed = %v, want [existing.xlsx.crocpack]", failed)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("restoreRepackedWithPolicy blocked > 1s when target exists")
+	}
+
+	// 2) transferManager.finish must NOT emit overwrite prompt or block waiting for user input.
+	tm := newTransferManager()
+	var emittedErr string
+	tm.setEmit(func(event string, data interface{}) {
+		if event == eventError {
+			emittedErr = data.(string)
+		}
+	})
+	if _, err := tm.tryStart(false); err != nil {
+		t.Fatalf("tryStart: %v", err)
+	}
+	tm.setReceiveDir(dir)
+	tm.mu.Lock()
+	tm.overwrite = false
+	tm.forceResend = false
+	tm.lastAccept = &acceptPayload{
+		Files: []fileEntry{{Name: "existing.xlsx.crocpack", Size: 123}},
+	}
+	tm.mu.Unlock()
+
+	doneFinish := make(chan struct{})
+	go func() {
+		tm.finish(nil)
+		close(doneFinish)
+	}()
+	select {
+	case <-doneFinish:
+	case <-time.After(time.Second):
+		tm.cancelTransfer()
+		t.Fatal("transferManager.finish blocked > 1s waiting for overwrite answer")
+	}
+
+	if _, err := os.Stat(packPath); err != nil {
+		t.Fatalf(".crocpack must be kept when target exists: %v", err)
+	}
+	got, err := os.ReadFile(targetPath)
+	if err != nil {
+		t.Fatalf("read target: %v", err)
+	}
+	if !bytes.Equal(got, oldContent) {
+		t.Fatalf("existing target content was modified")
+	}
+	if !strings.Contains(emittedErr, ".crocpack") || !strings.Contains(emittedErr, "tồn tại") {
+		t.Fatalf("expected error mentioning .crocpack kept and target exists, got %q", emittedErr)
+	}
+}
+
+func TestRestoreOverwritesWhenAllowed(t *testing.T) {
+	dir := t.TempDir()
+	srcXlsx := filepath.Join(t.TempDir(), "replace.xlsx")
+	wantXML, wantBin := makePackableXlsx(t, srcXlsx)
+
+	packPath := filepath.Join(dir, "replace.xlsx.crocpack")
+	if _, err := repack.Pack(srcXlsx, packPath); err != nil {
+		t.Fatalf("repack.Pack: %v", err)
+	}
+
+	targetPath := filepath.Join(dir, "replace.xlsx")
+	if err := os.WriteFile(targetPath, []byte("old-placeholder"), 0o644); err != nil {
+		t.Fatalf("write old target: %v", err)
+	}
+
+	restored, failed := restoreRepackedWithPolicy(dir, []string{"replace.xlsx.crocpack"}, func(string) bool { return true })
+	if len(failed) != 0 {
+		t.Fatalf("expected no failures, got %v", failed)
+	}
+	if restored["replace.xlsx.crocpack"] != targetPath {
+		t.Fatalf("restored map = %v, want %s", restored, targetPath)
+	}
+	if _, err := os.Stat(packPath); !os.IsNotExist(err) {
+		t.Fatalf("expected .crocpack to be removed after overwrite restore")
+	}
+
+	zr, err := zip.OpenReader(targetPath)
+	if err != nil {
+		t.Fatalf("open restored xlsx: %v", err)
+	}
+	defer zr.Close()
+	if len(zr.File) != 2 {
+		t.Fatalf("member count = %d, want 2", len(zr.File))
+	}
+	rc, err := zr.File[0].Open()
+	if err != nil {
+		t.Fatalf("open member 0: %v", err)
+	}
+	gotXML, _ := io.ReadAll(rc)
+	rc.Close()
+	if !bytes.Equal(gotXML, wantXML) {
+		t.Fatalf("xml content mismatch after overwrite restore")
+	}
+	rc2, err := zr.File[1].Open()
+	if err != nil {
+		t.Fatalf("open member 1: %v", err)
+	}
+	gotBin, _ := io.ReadAll(rc2)
+	rc2.Close()
+	if !bytes.Equal(gotBin, wantBin) {
+		t.Fatalf("bin content mismatch after overwrite restore")
+	}
+}
+
+func TestStartSendWithFolderKeepsOriginalWhenRepackOn(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "docs")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	makePackableXlsx(t, filepath.Join(folder, "sheet.xlsx"))
+
+	staged, cleanup, err := stageRepack([]string{folder})
+	if err != nil {
+		t.Fatalf("stageRepack: %v", err)
+	}
+	defer cleanup()
+	if len(staged) != 1 || staged[0] != folder {
+		t.Fatalf("stageRepack on folder = %v, want unchanged [%q]", staged, folder)
+	}
+
+	sender, _ := newTestApp()
+	tech := croc.DefaultTechnique()
+	tech.Repack = true
+	if _, err := sender.StartSendWith([]string{folder}, tech); err != nil {
+		t.Fatalf("StartSendWith: %v", err)
+	}
+	defer sender.CancelTransfer()
+
+	sender.tm.mu.Lock()
+	files := append([]historyFile(nil), sender.tm.sendFiles...)
+	sender.tm.mu.Unlock()
+	if len(files) != 1 {
+		t.Fatalf("expected 1 queued send file, got %+v", files)
+	}
+	if strings.HasSuffix(files[0].Name, ".crocpack") || !strings.HasSuffix(files[0].Name, "sheet.xlsx") {
+		t.Fatalf("expected original sheet.xlsx without .crocpack, got %+v", files[0])
+	}
 }
 

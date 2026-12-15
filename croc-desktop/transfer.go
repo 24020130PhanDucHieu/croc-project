@@ -392,8 +392,6 @@ func (t *transferManager) finish(err error) {
 	dir := t.receiveDir
 	overwrite := t.overwrite
 	forceResend := t.forceResend
-	overwriteCh := t.overwriteChan
-	ctx := t.ctx
 	t.stopWatchdogLocked()
 	cancelRequested := t.cancelRequested
 	declined := t.declined
@@ -455,20 +453,8 @@ func (t *transferManager) finish(err error) {
 				for _, f := range accept.Files {
 					relFiles = append(relFiles, filepath.Join(f.Folder, f.Name))
 				}
-				canOverwrite := func(dstPath string) bool {
-					if overwrite || forceResend {
-						return true
-					}
-					if overwriteCh == nil || ctx == nil {
-						return false
-					}
-					t.emitEvent(eventOverwrite, overwritePayload{Path: dstPath, ResumePct: 100})
-					select {
-					case ok := <-overwriteCh:
-						return ok
-					case <-ctx.Done():
-						return false
-					}
+				canOverwrite := func(string) bool {
+					return overwrite || forceResend
 				}
 				restored, restoreFailed = restoreRepackedWithPolicy(dir, relFiles, canOverwrite)
 			}
@@ -497,7 +483,7 @@ func (t *transferManager) finish(err error) {
 			}
 			if len(restoreFailed) > 0 {
 				status = "error"
-				errMsg = fmt.Sprintf("Không khôi phục được file đã nén lại (%s); file .crocpack vẫn được giữ nguyên.", strings.Join(restoreFailed, ", "))
+				errMsg = fmt.Sprintf("Không khôi phục được file đã nén lại (%s — file đích đã tồn tại hoặc gói lỗi); file .crocpack vẫn được giữ nguyên.", strings.Join(restoreFailed, ", "))
 			}
 		}
 	}
