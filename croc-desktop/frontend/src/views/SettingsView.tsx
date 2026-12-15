@@ -256,18 +256,6 @@ export default function SettingsView() {
         </h3>
         <div className="grid-2">
           <label className="field">
-            <span className="field-label">{t("settings.theme")}</span>
-            <select
-              className="input"
-              value={s.theme}
-              onChange={(e) => update("theme", e.target.value as Settings["theme"])}
-            >
-              <option value="system">{t("settings.themeSystem")}</option>
-              <option value="light">{t("settings.themeLight")}</option>
-              <option value="dark">{t("settings.themeDark")}</option>
-            </select>
-          </label>
-          <label className="field">
             <span className="field-label">{t("settings.language")}</span>
             <select
               className="input"

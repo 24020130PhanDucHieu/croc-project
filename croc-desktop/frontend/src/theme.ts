@@ -4,25 +4,17 @@
 
 import { Settings } from "./api";
 
-const media =
-  typeof window !== "undefined" && window.matchMedia
-    ? window.matchMedia("(prefers-color-scheme: dark)")
-    : null;
-let current: Settings["theme"] = "system";
 
 /** fired on window whenever applyTheme changes what is on screen */
 export const THEME_APPLIED = "croc:theme-applied";
 
-/** resolve a Settings theme to the applied one; unset defaults to dark */
-export function resolveTheme(theme: Settings["theme"] | "" | undefined, osDark: boolean) {
-  if (theme === "light") return "light";
-  if (theme === "system") return osDark ? "dark" : "light";
-  return "dark";
+/** the app is light-only: every stored value (including the old "dark") shows light */
+export function resolveTheme(_theme?: Settings["theme"] | "", _osDark?: boolean): "light" {
+  return "light";
 }
 
 export function applyTheme(theme: Settings["theme"]) {
-  current = theme;
-  document.documentElement.dataset.theme = resolveTheme(theme, media?.matches ?? true);
+  document.documentElement.dataset.theme = resolveTheme(theme);
   window.dispatchEvent(new Event(THEME_APPLIED));
 }
 
@@ -31,12 +23,10 @@ export function appliedTheme(): "light" | "dark" {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
-// re-resolve on OS theme changes while in "system" mode
-media?.addEventListener("change", () => applyTheme(current));
 
-/** the Settings value to show for a stored theme: unset is applied as dark */
-export function normalizeTheme(theme: Settings["theme"] | "" | undefined): Settings["theme"] {
-  return theme === "light" || theme === "system" || theme === "dark" ? theme : "dark";
+/** the Settings value to store: always light */
+export function normalizeTheme(_theme?: Settings["theme"] | ""): Settings["theme"] {
+  return "light";
 }
 
 /**

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -25,6 +26,7 @@ const (
 	measureMaxPasses     = 256
 	repackSampleMaxFiles = 3
 	repackSampleMaxSize  = 8 << 20 // 8 MiB
+	repackWireSample     = 8 << 20 // bytes of a raw pack compressed to estimate wire size
 )
 
 // dataSample describes what a small, spread-out sample of the files looks
@@ -262,6 +264,41 @@ func sampleRepack(files []sampleFile, expired func() bool) (repackBytes int64, r
 		secs = 1e-9
 	}
 	return repackBytes, float64(packedSum) / float64(origSum), float64(origSum) / secs / 1e6
+}
+
+// packWireSize estimates what a raw pack costs on the wire: the pack is not
+// compressed on disk, so the transport codecs (S2 / zstd, whichever is smaller)
+// are applied to its first repackWireSample bytes and the ratio extrapolated.
+func packWireSize(path string) (int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return 0, err
+	}
+	buf := make([]byte, repackWireSample)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return 0, err
+	}
+	if n == 0 {
+		return st.Size(), nil
+	}
+	buf = buf[:n]
+	s2Size := len(s2.EncodeBetter(nil, buf))
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedBetterCompression), zstd.WithEncoderConcurrency(1))
+	if err != nil {
+		return 0, err
+	}
+	defer enc.Close()
+	best := s2Size
+	if z := len(enc.EncodeAll(buf, nil)); z < best {
+		best = z
+	}
+	return int64(float64(st.Size()) * float64(best) / float64(n)), nil
 }
 
 // readSpread reads n chunks evenly spread over the file: the first at the

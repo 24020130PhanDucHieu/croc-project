@@ -39,11 +39,11 @@ describe("shouldAnimate", () => {
 });
 
 describe("normalizeTheme", () => {
-  it("shows an unset theme as dark, which is what is applied", () => {
-    expect(normalizeTheme("")).toBe("dark");
-    expect(normalizeTheme(undefined)).toBe("dark");
-    expect(normalizeTheme("system")).toBe("system");
-    expect(normalizeTheme("light")).toBe("light");
+  it("shows an unset theme as light, which is what is applied", () => {
+    expect(normalizeTheme("")).toBe("light");
+    expect(normalizeTheme(undefined)).toBe("light");
+    expect(normalizeTheme("system")).toBe("light");
+    expect(normalizeTheme("dark")).toBe("light");
   });
 });
 

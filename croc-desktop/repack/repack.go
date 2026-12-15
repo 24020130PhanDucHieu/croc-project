@@ -18,7 +18,8 @@ import (
 )
 
 const (
-	packMagic         = "CRPK1"
+	packMagic         = "CRPK1"  // body compressed with zstd (legacy, still readable)
+	packMagicRaw      = "CRPK2"  // body stored raw; transport picks the compression
 	minDetectSize     = 64 << 10 // 64 KiB
 	maxTotalSize      = 2 << 30  // 2 GiB
 	maxZip64Size      = 4 << 30  // 4 GiB
@@ -91,7 +92,7 @@ func Detect(path string) (bool, error) {
 	return bytes.Equal(magic[:], zipLocalHeaderMagic), nil
 }
 
-// Pack unpacks a zip-based file at src and writes a zstd-compressed CRPK1 pack to dst.
+// Pack unpacks a zip-based file at src and writes a raw (uncompressed body) CRPK2 pack to dst.
 // It never modifies src and removes dst on any error.
 func Pack(src, dst string) (inflated int64, err error) {
 	info, err := os.Stat(src)
@@ -172,7 +173,7 @@ func Pack(src, dst string) (inflated int64, err error) {
 		}
 	}()
 
-	if _, err := out.WriteString(packMagic); err != nil {
+	if _, err := out.WriteString(packMagicRaw); err != nil {
 		return 0, err
 	}
 	var lenBuf [4]byte
@@ -184,10 +185,7 @@ func Pack(src, dst string) (inflated int64, err error) {
 		return 0, err
 	}
 
-	zw, err := zstd.NewWriter(out, zstd.WithEncoderLevel(zstd.SpeedBestCompression))
-	if err != nil {
-		return 0, err
-	}
+	zw := rawWriter{out}
 
 	var totalWritten int64
 	for i, f := range zr.File {
@@ -196,34 +194,26 @@ func Pack(src, dst string) (inflated int64, err error) {
 		}
 		rc, err := f.Open()
 		if err != nil {
-			_ = zw.Close()
 			return 0, err
 		}
 		remaining := maxAllowed - totalWritten
 		n, copyErr := io.Copy(zw, io.LimitReader(rc, remaining+1))
 		closeErr := rc.Close()
 		if copyErr != nil {
-			_ = zw.Close()
 			return 0, copyErr
 		}
 		if closeErr != nil {
-			_ = zw.Close()
 			return 0, closeErr
 		}
 		if n > remaining {
-			_ = zw.Close()
 			return 0, fmt.Errorf("%w: actual inflated size exceeds limit", ErrTooLarge)
 		}
 		if n != hdr.Members[i].Size {
-			_ = zw.Close()
 			return 0, fmt.Errorf("%w: member %q size mismatch (%d != %d)", ErrUnsupported, f.Name, n, hdr.Members[i].Size)
 		}
 		totalWritten += n
 	}
 
-	if err := zw.Close(); err != nil {
-		return 0, err
-	}
 	if err := out.Close(); err != nil {
 		return 0, err
 	}
@@ -231,7 +221,10 @@ func Pack(src, dst string) (inflated int64, err error) {
 	return totalWritten, nil
 }
 
-// Unpack reads a CRPK1 pack at src and re-zips its members with zip.Deflate into dstFile.
+// rawWriter adapts a file to the writer used for member data (no compression).
+type rawWriter struct{ io.Writer }
+
+// Unpack reads a CRPK1/CRPK2 pack at src and re-zips its members with zip.Deflate into dstFile.
 // It removes dstFile on any error.
 func Unpack(src, dstFile string) error {
 	in, err := os.Open(src)
@@ -244,9 +237,10 @@ func Unpack(src, dstFile string) error {
 	if _, err := io.ReadFull(in, magic[:]); err != nil {
 		return fmt.Errorf("%w: read magic: %v", ErrUnsupported, err)
 	}
-	if string(magic[:]) != packMagic {
+	if m := string(magic[:]); m != packMagic && m != packMagicRaw {
 		return fmt.Errorf("%w: invalid pack magic", ErrUnsupported)
 	}
+	isRaw := string(magic[:]) == packMagicRaw
 
 	var lenBuf [4]byte
 	if _, err := io.ReadFull(in, lenBuf[:]); err != nil {
@@ -281,11 +275,15 @@ func Unpack(src, dstFile string) error {
 		totalExpected += m.Size
 	}
 
-	zr, err := zstd.NewReader(in)
-	if err != nil {
-		return err
+	var body io.Reader = in
+	if !isRaw {
+		zd, err := zstd.NewReader(in)
+		if err != nil {
+			return err
+		}
+		defer zd.Close()
+		body = zd
 	}
-	defer zr.Close()
 
 	out, err := os.Create(dstFile)
 	if err != nil {
@@ -327,19 +325,17 @@ func Unpack(src, dstFile string) error {
 
 		w, err := zw.CreateHeader(fh)
 		if err != nil {
-			_ = zw.Close()
 			return err
 		}
 		if m.Size > 0 {
-			if _, err := io.CopyN(w, zr, m.Size); err != nil {
-				_ = zw.Close()
+			if _, err := io.CopyN(w, body, m.Size); err != nil {
 				return err
 			}
 		}
 	}
 
 	var extra [1]byte
-	if n, err := zr.Read(extra[:]); n > 0 || (err != nil && !errors.Is(err, io.EOF)) {
+	if n, err := body.Read(extra[:]); n > 0 || (err != nil && !errors.Is(err, io.EOF)) {
 		_ = zw.Close()
 		if err != nil && !errors.Is(err, io.EOF) {
 			return err
@@ -397,7 +393,7 @@ func ReadOriginalName(packPath string) (string, error) {
 	if _, err := io.ReadFull(in, magic[:]); err != nil {
 		return "", fmt.Errorf("%w: read magic: %v", ErrUnsupported, err)
 	}
-	if string(magic[:]) != packMagic {
+	if m := string(magic[:]); m != packMagic && m != packMagicRaw {
 		return "", fmt.Errorf("%w: invalid pack magic", ErrUnsupported)
 	}
 
