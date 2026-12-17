@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 )
 
 func kinds(ds []Decision) []string {
@@ -161,7 +162,7 @@ func TestExplainMatchesCostModel(t *testing.T) {
 func TestMeasureLoggedOncePerCodecUntilObserved(t *testing.T) {
 	c := NewController(DefaultConfig())
 	c.Observe(obs(CodecS2, 0.5, 1e9, 1e6)) // link known, s2 measured; zstd, huffman not
-	for i := 0; i < 4; i++ { // four connections ask before the first result returns
+	for i := 0; i < 4; i++ {               // four connections ask before the first result returns
 		c.Choose()
 	}
 	ds, _ := c.DecisionsSince(0)
@@ -196,5 +197,24 @@ func TestLinkEventsRateLimited(t *testing.T) {
 	}
 	if links > 3 {
 		t.Fatalf("%d link events over 64 chunks, want at most one per %d chunks", links, linkEventGap)
+	}
+}
+
+func TestDecisionAtMsMonotonic(t *testing.T) {
+	c := primed(1e6, 0.3, 0.5, 0.6)
+	for i := 0; i < 50; i++ {
+		c.Choose()
+		time.Sleep(time.Millisecond)
+	}
+	evs, _ := c.DecisionsSince(0)
+	if len(evs) == 0 {
+		t.Fatal("no decisions")
+	}
+	var prev int64
+	for _, d := range evs {
+		if d.AtMs < prev {
+			t.Fatalf("AtMs went backwards: %d after %d", d.AtMs, prev)
+		}
+		prev = d.AtMs
 	}
 }

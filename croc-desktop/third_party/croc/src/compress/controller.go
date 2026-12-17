@@ -132,6 +132,7 @@ type Controller struct {
 	probes    int64
 
 	// decision log (see explain.go)
+	t0          time.Time
 	events      []Decision
 	seq         int64
 	chooseN     int64 // chunks chosen so far, the Chunk index of decisions
@@ -173,7 +174,7 @@ func NewController(cfg Config) *Controller {
 	if cfg.SwitchMargin == 0 {
 		cfg.SwitchMargin = d.SwitchMargin
 	}
-	c := &Controller{cfg: cfg, stat: map[Codec]*codecStat{}, perCodec: map[Codec]int64{}, probeMult: 1}
+	c := &Controller{t0: time.Now(), cfg: cfg, stat: map[Codec]*codecStat{}, perCodec: map[Codec]int64{}, probeMult: 1}
 	for _, k := range cfg.Candidates {
 		c.stat[k] = &codecStat{}
 	}

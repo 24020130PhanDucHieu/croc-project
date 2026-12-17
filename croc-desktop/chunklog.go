@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -41,7 +42,38 @@ type ChunkLogRow struct {
 	Entropy float64 `json:"entropy"` // -1 when not measured
 	EncUs   int64   `json:"encUs"`
 	SendUs  int64   `json:"sendUs"`
+	// DecisionSeq is the seq of the start/switch decision in force when this
+	// chunk was chosen (0 if none). Tag is "", "measure", "probe", "refresh"
+	// or "entropy". Both are derived from the decision log on read.
+	DecisionSeq int64  `json:"decisionSeq"`
+	Tag         string `json:"tag"`
 }
+
+type TerminalLine struct {
+	Seq   int64  `json:"seq"`
+	AtMs  int64  `json:"atMs"`
+	Kind  string `json:"kind"`
+	Chunk int64  `json:"chunk"`
+	Text  string `json:"text"`
+}
+
+type DecisionTerminalPageResult struct {
+	Total     int64          `json:"total"`
+	Filtered  int64          `json:"filtered"`
+	Offset    int            `json:"offset"`
+	Lines     []TerminalLine `json:"lines"`
+	Dropped   int64          `json:"dropped"`
+	Truncated bool           `json:"truncated"`
+	Active    bool           `json:"active"`
+}
+
+// DecisionLookup is the bound result of DecisionBySeq (Wails has no tuples).
+type DecisionLookup struct {
+	Found    bool              `json:"found"`
+	Decision compress.Decision `json:"decision"`
+}
+
+type chooser struct{ chunk, seq int64 }
 
 type ChunkLogPageResult struct {
 	Total     int64         `json:"total"`
@@ -77,6 +109,7 @@ type evidenceLog struct {
 	dBase    int64
 	dGap     int64 // decisions never seen (ring overrun between polls)
 	lastDSeq int64
+	choosers []chooser // start/switch decisions in order, for decisionSeq lookups
 }
 
 func newEvidenceLog(capChunks, capDecisions int) *evidenceLog {
@@ -143,6 +176,12 @@ func (l *evidenceLog) addDecision(d compress.Decision) {
 		l.dGap += d.Seq - l.lastDSeq - 1
 	}
 	l.lastDSeq = d.Seq
+	if d.Kind == "start" || d.Kind == "switch" {
+		if len(l.choosers) >= l.capD {
+			l.choosers = append(l.choosers[:0], l.choosers[1:]...)
+		}
+		l.choosers = append(l.choosers, chooser{d.Chunk, d.Seq})
+	}
 	if len(l.decs) < l.capD {
 		l.decs = append(l.decs, d)
 		return
@@ -159,8 +198,96 @@ func (l *evidenceLog) row(e chunkEntry) ChunkLogRow {
 	if int(e.codec) < len(l.codecs) {
 		name = l.codecs[e.codec]
 	}
-	return ChunkLogRow{Seq: e.seq, Codec: name, Raw: int(e.raw), Wire: int(e.wire),
+	r := ChunkLogRow{Seq: e.seq, Codec: name, Raw: int(e.raw), Wire: int(e.wire),
 		Entropy: float64(e.ent), EncUs: int64(e.encUs), SendUs: int64(e.sendUs)}
+	// last start/switch with chunk <= seq
+	i := sort.Search(len(l.choosers), func(i int) bool { return l.choosers[i].chunk > e.seq })
+	if i > 0 {
+		r.DecisionSeq = l.choosers[i-1].seq
+	}
+	// a measure/probe/refresh decision made for exactly this chunk
+	n := len(l.decs)
+	j := sort.Search(n, func(i int) bool { return l.decs[(l.dStart+i)%n].Chunk >= e.seq })
+	for ; j < n; j++ {
+		d := l.decs[(l.dStart+j)%n]
+		if d.Chunk != e.seq {
+			break
+		}
+		if d.Kind == "measure" || d.Kind == "probe" || d.Kind == "refresh" {
+			r.Tag = d.Kind
+			break
+		}
+	}
+	if r.Tag == "" && name == "stored" && e.ent >= float32(compress.DefaultConfig().EntropySkip) {
+		r.Tag = "entropy"
+	}
+	return r
+}
+
+// decisionBySeq finds a decision by seq (decisions are ordered by seq).
+func (l *evidenceLog) decisionBySeq(seq int64) (compress.Decision, bool) {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	n := len(l.decs)
+	i := sort.Search(n, func(i int) bool { return l.decs[(l.dStart+i)%n].Seq >= seq })
+	if i < n {
+		if d := l.decs[(l.dStart+i)%n]; d.Seq == seq {
+			return d, true
+		}
+	}
+	return compress.Decision{}, false
+}
+
+func (l *evidenceLog) terminalPage(offset, limit int, kind, query string) DecisionTerminalPageResult {
+	offset, limit = clampPage(offset, limit)
+	q := strings.ToLower(query)
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	res := DecisionTerminalPageResult{Total: int64(len(l.decs)), Offset: offset, Lines: []TerminalLine{},
+		Dropped: l.dBase + l.dGap}
+	res.Truncated = res.Dropped > 0
+	skip := offset
+	for i := 0; i < len(l.decs); i++ {
+		d := l.decs[(l.dStart+i)%len(l.decs)]
+		if kind != "" && kind != "all" && d.Kind != kind {
+			continue
+		}
+		text := formatDecision(d)
+		if q != "" && !strings.Contains(strings.ToLower(text), q) {
+			continue
+		}
+		res.Filtered++
+		if skip > 0 {
+			skip--
+			continue
+		}
+		if len(res.Lines) < limit {
+			res.Lines = append(res.Lines, TerminalLine{Seq: d.Seq, AtMs: d.AtMs, Kind: d.Kind, Chunk: d.Chunk, Text: text})
+		}
+	}
+	return res
+}
+
+func fmtAtMs(ms int64) string {
+	if ms < 0 {
+		ms = 0
+	}
+	return fmt.Sprintf("%02d:%02d:%02d.%03d", ms/3600000, ms/60000%60, ms/1000%60, ms%1000)
+}
+
+func writeDecisionLog(path string, l *evidenceLog) error {
+	return writeCSV(path, func(w *bufio.Writer) {
+		for abs := int64(0); ; {
+			rows, next := l.decisionBatch(abs, 5000)
+			if len(rows) == 0 {
+				break
+			}
+			for _, d := range rows {
+				fmt.Fprintf(w, "[%s] %s\n", fmtAtMs(d.AtMs), formatDecision(d))
+			}
+			abs = next
+		}
+	})
 }
 
 func clampPage(offset, limit int) (int, int) {
@@ -301,6 +428,45 @@ func (a *App) DecisionLogPage(offset int, limit int, kind string) DecisionLogPag
 		return DecisionLogPageResult{Offset: offset, Rows: []compress.Decision{}}
 	}
 	return l.decisionPage(offset, limit, kind)
+}
+
+// DecisionBySeq returns one decision (with its cost table) by seq.
+func (a *App) DecisionBySeq(seq int64) DecisionLookup {
+	l, _ := a.currentLog()
+	if l == nil {
+		return DecisionLookup{}
+	}
+	d, ok := l.decisionBySeq(seq)
+	return DecisionLookup{Found: ok, Decision: d}
+}
+
+// DecisionTerminalPage returns decisions rendered exactly as in the .log file.
+func (a *App) DecisionTerminalPage(offset int, limit int, kind string, query string) DecisionTerminalPageResult {
+	l, active := a.currentLog()
+	if l == nil {
+		offset, _ = clampPage(offset, limit)
+		return DecisionTerminalPageResult{Offset: offset, Lines: []TerminalLine{}, Active: active}
+	}
+	r := l.terminalPage(offset, limit, kind, query)
+	r.Active = active
+	return r
+}
+
+// ExportDecisionLog writes every decision as "[HH:MM:SS.mmm] text" lines.
+func (a *App) ExportDecisionLog() (string, error) {
+	l, _ := a.currentLog()
+	if l == nil {
+		return "", fmt.Errorf("no send has been logged yet")
+	}
+	dir, err := a.exportDir()
+	if err != nil {
+		return "", err
+	}
+	path := uniquePath(dir, "croc-decisions-"+time.Now().Format("20060102-150405"), ".log")
+	if err := writeDecisionLog(path, l); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // uniquePath returns path, or path with a time suffix when it already exists.

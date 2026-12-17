@@ -1,9 +1,12 @@
 package compress
 
+import "time"
+
 // Decision is one event in the controller's decision log. Only events that
 // change or explain behaviour are recorded, never one per chunk.
 type Decision struct {
 	Seq   int64  `json:"seq"`
+	AtMs  int64  `json:"atMs"`  // ms since the controller was created
 	Chunk int64  `json:"chunk"` // index of the chunk being chosen when it happened
 	Kind  string `json:"kind"`  // start | switch | measure | measure-result | probe | probe-result | entropy | jump | refresh | refresh-result | link
 	From  string `json:"from,omitempty"`
@@ -57,6 +60,7 @@ func (c *Controller) record(d Decision) {
 	c.seq++
 	d.Seq = c.seq
 	d.Chunk = c.chooseN
+	d.AtMs = time.Since(c.t0).Milliseconds()
 	if len(c.events) >= decisionRing {
 		copy(c.events, c.events[1:])
 		c.events = c.events[:len(c.events)-1]

@@ -1,10 +1,97 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes } from "../../api";
-import { CHUNK_CODECS, CHUNK_PAGE_SIZE, exportChunkLog, fetchChunkPage, pageCount, clampPage } from "../../chunkLog";
+import {
+  CHUNK_CODECS,
+  CHUNK_PAGE_SIZE,
+  ChunkRow,
+  clampPage,
+  exportChunkLog,
+  fetchChunkPage,
+  fetchDecisionBySeq,
+  fmtMicros,
+  pageCount,
+  ratioPct,
+  tagKey,
+} from "../../chunkLog";
+import { Decision } from "../../api";
+import { costRows, decisionToItem } from "../../processLog";
 import type { ChunkLogPageResult } from "../../../bindings/croc-desktop/models";
 import { useT } from "../../i18n";
 import { codecColor } from "../CodecBar";
 import LogPager from "./LogPager";
+
+/** the decision in force for a chunk: title, reason, cost table with the winner highlighted */
+function DecisionDetail({ seq }: { seq: number }) {
+  const t = useT();
+  const [d, setD] = useState<Decision | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    setD(undefined);
+    if (!seq) {
+      setD(null);
+      return;
+    }
+    fetchDecisionBySeq(seq)
+      .then((r) => live && setD(r.found && r.decision ? r.decision : null))
+      .catch(() => live && setD(null));
+    return () => {
+      live = false;
+    };
+  }, [seq]);
+  if (d === undefined) return <p className="hint">…</p>;
+  if (!d) return <p className="hint">{t("clog.noDecision")}</p>;
+  const item = decisionToItem(d);
+  const rows = costRows(d);
+  return (
+    <div className="ctab-detail">
+      <p className="ctab-detail-title">
+        {item.title} <span className="hint">{t("clog.decisionAt", { n: d.chunk })}</span>
+      </p>
+      {item.detail && <p className="hint">{item.detail}</p>}
+      {rows.length > 0 && (
+        <dl className="plog-rows ctab-costs" aria-label={t("clog.costTable")}>
+          {rows.map((r) => (
+            <div key={r.label} className={r.best ? "plog-kv plog-kv-best" : "plog-kv"}>
+              <dt>{r.label}</dt>
+              <dd>{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function ChunkLine({ c, open, onToggle }: { c: ChunkRow; open: boolean; onToggle: () => void }) {
+  const t = useT();
+  const tk = tagKey(c.tag);
+  const ratio = c.raw > 0 ? Math.min(1, c.wire / c.raw) : 1;
+  return (
+    <li className={open ? "ctab-item ctab-open" : "ctab-item"}>
+      <button type="button" className="ctab-row" aria-expanded={open} onClick={onToggle}>
+        <span className="ctab-seq">#{c.seq}</span>
+        <span className="ctab-codec">
+          <span className="codec-swatch" style={{ background: codecColor(c.codec) }} />
+          {c.codec}
+        </span>
+        <span className="ctab-bytes ctab-hide-xs">
+          {formatBytes(c.raw)} → {formatBytes(c.wire)}
+        </span>
+        <span className="ctab-ratio" title={`${ratioPct(c.raw, c.wire)}`}>
+          <span className="ctab-bar">
+            <span style={{ width: `${ratio * 100}%`, background: codecColor(c.codec) }} />
+          </span>
+          {ratioPct(c.raw, c.wire)}
+        </span>
+        <span className="ctab-time ctab-hide-xs">{fmtMicros(c.encUs)}</span>
+        <span className="ctab-time">{fmtMicros(c.sendUs)}</span>
+        <span className="ctab-ent ctab-hide-s">{c.entropy >= 0 ? `H ${c.entropy.toFixed(2)}` : "-"}</span>
+        <span className="ctab-tag">{tk && <span className="ctab-tagchip">{t(tk)}</span>}</span>
+      </button>
+      {open && <DecisionDetail seq={c.decisionSeq ?? 0} />}
+    </li>
+  );
+}
 
 /**
  * Every chunk of the current send, 100 per page, fetched from the backend log
@@ -18,6 +105,7 @@ export default function ChunkLogTable({ active }: { active: boolean }) {
   const [follow, setFollow] = useState(true);
   const [data, setData] = useState<ChunkLogPageResult | null>(null);
   const [note, setNote] = useState("");
+  const [openSeq, setOpenSeq] = useState<number | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
 
@@ -92,27 +180,22 @@ export default function ChunkLogTable({ active }: { active: boolean }) {
         </button>
       </div>
       {data.truncated && <p className="warn-text">{t("clog.truncated", { n: data.total, d: data.dropped })}</p>}
-      <div className="stream-box" role="log" aria-live="off">
-        {data.rows.map((c) => {
-          const ratio = c.raw > 0 ? c.wire / c.raw : 1;
-          return (
-            <div key={c.seq} className="stream-row clog-row">
-              <span className="stream-seq">#{c.seq}</span>
-              <span className="stream-codec">
-                <span className="codec-swatch" style={{ background: codecColor(c.codec) }} />
-                {c.codec}
-              </span>
-              <span className="stream-bar" title={`${(ratio * 100).toFixed(0)}%`}>
-                <span style={{ width: `${Math.min(100, ratio * 100)}%`, background: codecColor(c.codec) }} />
-              </span>
-              <span className="stream-bytes">
-                {formatBytes(c.raw)} → {formatBytes(c.wire)}
-              </span>
-              <span className="stream-meta">{c.entropy >= 0 ? `H ${c.entropy.toFixed(2)}` : ""}</span>
-              <span className="stream-meta">{`${c.encUs}+${c.sendUs} µs`}</span>
-            </div>
-          );
-        })}
+      <div className="ctab" role="log" aria-live="off">
+        <div className="ctab-row ctab-head" aria-hidden="true">
+          <span className="ctab-seq">{t("clog.col.chunk")}</span>
+          <span>{t("clog.col.codec")}</span>
+          <span className="ctab-bytes ctab-hide-xs">{t("clog.col.bytes")}</span>
+          <span className="ctab-ratio">{t("clog.col.ratio")}</span>
+          <span className="ctab-time ctab-hide-xs">{t("clog.col.compress")}</span>
+          <span className="ctab-time">{t("clog.col.send")}</span>
+          <span className="ctab-ent ctab-hide-s">{t("clog.col.entropy")}</span>
+          <span className="ctab-tag" />
+        </div>
+        <ul className="ctab-list">
+          {data.rows.map((c) => (
+            <ChunkLine key={c.seq} c={c as ChunkRow} open={openSeq === c.seq} onToggle={() => setOpenSeq(openSeq === c.seq ? null : c.seq)} />
+          ))}
+        </ul>
       </div>
       <LogPager page={clampPage(page, pages)} pages={pages} onPage={move} />
       {note && <p className="hint">{note}</p>}

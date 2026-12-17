@@ -130,9 +130,10 @@ export class Config {
     "Alpha": number;
 
     /**
-     * MaxLinkRate caps the link rate (bytes/s) a single send may claim. A send
-     * absorbed by a TCP buffer returns in microseconds and would otherwise
-     * look like an unbounded link.
+     * MaxLinkRate caps the link rate (bytes/s). It limits what a single send may
+     * claim (a send absorbed by a TCP buffer returns in microseconds and would
+     * otherwise look like an unbounded link) and the wall-clock estimate after
+     * it has been raised because the link looked idle (see linkwindow.go).
      */
     "MaxLinkRate": number;
 
@@ -156,6 +157,14 @@ export class Config {
      * over several connections at once, which is closer to the pipelined model.
      */
     "Pipeline": boolean;
+
+    /**
+     * SwitchMargin: the regular choice moves away from the codec used for the
+     * previous chunk only when the new one is estimated to cost at least this
+     * fraction less per raw byte (0.12 = 12%). It stops two near-equal codecs
+     * from trading places on estimate noise. A negative value disables it.
+     */
+    "SwitchMargin": number;
 
     /** Creates a new Config instance. */
     constructor($$source: Partial<Config> = {}) {
@@ -186,6 +195,9 @@ export class Config {
         if (!("Pipeline" in $$source)) {
             this["Pipeline"] = false;
         }
+        if (!("SwitchMargin" in $$source)) {
+            this["SwitchMargin"] = 0;
+        }
 
         Object.assign(this, $$source);
     }
@@ -209,6 +221,11 @@ export class Config {
  */
 export class Decision {
     "seq": number;
+
+    /**
+     * ms since the controller was created
+     */
+    "atMs": number;
 
     /**
      * index of the chunk being chosen when it happened
@@ -280,6 +297,9 @@ export class Decision {
         if (!("seq" in $$source)) {
             this["seq"] = 0;
         }
+        if (!("atMs" in $$source)) {
+            this["atMs"] = 0;
+        }
         if (!("chunk" in $$source)) {
             this["chunk"] = 0;
         }
@@ -294,10 +314,10 @@ export class Decision {
      * Creates a new Decision instance from a string or object.
      */
     static createFrom($$source: any = {}): Decision {
-        const $$createField5_0 = $$createType1;
+        const $$createField6_0 = $$createType1;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("costs" in $$parsedSource) {
-            $$parsedSource["costs"] = $$createField5_0($$parsedSource["costs"]);
+            $$parsedSource["costs"] = $$createField6_0($$parsedSource["costs"]);
         }
         return new Decision($$parsedSource as Partial<Decision>);
     }

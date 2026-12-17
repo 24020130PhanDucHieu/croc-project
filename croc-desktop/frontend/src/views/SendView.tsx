@@ -12,7 +12,6 @@ import LiveSpeedChart from "../components/LiveSpeedChart";
 import TransferTopology from "../components/TransferTopology";
 import CompressionPanel from "../components/CompressionPanel";
 import TechniquePicker from "../components/live/TechniquePicker";
-import ComparePanel from "../components/live/ComparePanel";
 import LiveDetails from "../components/live/LiveDetails";
 import { MonitorState, emptyMonitor } from "../monitor";
 import ProcessLog from "../components/live/ProcessLog";
@@ -265,15 +264,15 @@ export default function SendView({
           analyzing={analyzing}
         />
       )}
-      {mode === "files" && monitor.chunks.length === 0 && monitor.stages.length === 0 && (
+      {mode === "files" && (
         <ProcessLog
           analysis={advice?.steps}
           title={t("plog.titleWhy")}
           live={process.steps}
           analyzing={analyzing}
+          manual={!auto && paths.length > 0}
         />
       )}
-      {mode === "files" && <ComparePanel paths={paths} />}
 
       {startError && <p className="error-text">{startError}</p>}
       {relayDown && (

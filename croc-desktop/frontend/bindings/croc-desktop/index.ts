@@ -11,7 +11,10 @@ export {
     ChunkLogPageResult,
     ChunkLogRow,
     DecisionLogPageResult,
+    DecisionLookup,
+    DecisionTerminalPageResult,
     SavedCode,
     Settings,
-    SpeedTestResult
+    SpeedTestResult,
+    TerminalLine
 } from "./models.js";

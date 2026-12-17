@@ -93,6 +93,7 @@ export default function ProcessLog({
   title,
   bare = false,
   chunkPager,
+  manual = false,
 }: {
   analysis?: ProcessStep[];
   live?: ProcessStep[];
@@ -104,10 +105,17 @@ export default function ProcessLog({
   bare?: boolean;
   /** full paged chunk log, shown under the "Từng chunk" chip */
   chunkPager?: ReactNode;
+  /** automatic mode is off: say the technique set was chosen by hand */
+  manual?: boolean;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<"all" | LogCategory>("all");
-  const items = useMemo(() => buildLog(analysis, live, decisions, chunks), [analysis, live, decisions, chunks]);
+  const items = useMemo(() => {
+    const base = buildLog(analysis, live, decisions, chunks);
+    if (!manual) return base;
+    const note: LogItem = { id: "manual", category: "analyze", level: "info", title: t("plog.manual"), detail: t("plog.manualWhy") };
+    return [note, ...base];
+  }, [analysis, live, decisions, chunks, manual, t]);
   const shown = useMemo(() => filterLog(items, filter), [items, filter]);
   const box = useRef<HTMLUListElement>(null);
   const stick = useRef(true);
@@ -117,10 +125,12 @@ export default function ProcessLog({
   }, [shown.length]);
   return (
     <section className={bare ? "plog plog-bare" : "card plog"} aria-label={title ?? t("plog.title")}>
-      <header className="panel-head">
-        <h3 className="panel-title">{title ?? t("plog.title")}</h3>
-        <span className="badge">{t("plog.count", { n: String(items.length) })}</span>
-      </header>
+      {!bare && (
+        <header className="panel-head">
+          <h3 className="panel-title">{title ?? t("plog.title")}</h3>
+          <span className="badge">{t("plog.count", { n: String(items.length) })}</span>
+        </header>
+      )}
       <div className="plog-filters" role="group" aria-label={t("plog.filter")}>
         {LOG_FILTERS.filter((f) => f === "all" || (f === "chunk" && chunkPager) || items.some((i) => i.category === f)).map((f) => (
           <button

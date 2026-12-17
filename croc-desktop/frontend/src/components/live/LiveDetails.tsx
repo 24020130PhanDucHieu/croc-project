@@ -7,7 +7,7 @@ import { codecColor } from "../CodecBar";
 import ControllerPanel from "../monitor/ControllerPanel";
 import { ProcessStep } from "../../api";
 import ChunkLogTable from "./ChunkLogTable";
-import DecisionPager from "./DecisionPager";
+import DecisionTerminal from "./DecisionTerminal";
 import ProcessLog from "./ProcessLog";
 
 const ROWS = 80;
@@ -97,7 +97,7 @@ export default function LiveDetails({
   const [tab, setTab] = useState<Tab>(recvSide ? "chunks" : "log");
   if (m.chunks.length === 0 && m.stages.length === 0) return null;
   const chips = m.techniques ? techniqueChips(m.techniques) : [];
-  const tabs: Tab[] = recvSide ? ["chunks"] : ["log", "controller", "decisions"];
+  const tabs: Tab[] = recvSide ? ["chunks"] : ["log", "decisions", "controller"];
   return (
     <section className="panel live-details" aria-label={t("live.details")}>
       <header className="panel-head">
@@ -107,7 +107,7 @@ export default function LiveDetails({
         </span>
       </header>
       {chips.length > 0 && m.side !== "receive" && (
-        <div className="chips" aria-label={t("tech.title")}>
+        <div className="chips live-chips" aria-label={t("tech.title")}>
           {chips.map((c) => (
             <span key={c.key} className={c.on ? "feature feature-on" : "feature"}>
               {c.on ? "●" : "○"} {t(`tech.${c.key}`)}
@@ -140,7 +140,7 @@ export default function LiveDetails({
           chunkPager={<ChunkLogTable active={m.active} />}
         />
       )}
-      {tab === "decisions" && <DecisionPager active={m.active} />}
+      {tab === "decisions" && <DecisionTerminal active={m.active} />}
     </section>
   );
 }

@@ -107,6 +107,40 @@ func TestChunkLogHoldsEveryChunkOfARealSend(t *testing.T) {
 	if d := sender.DecisionLogPage(0, 500, ""); d.Total == 0 || d.Rows[0].Kind != "start" {
 		t.Fatalf("decision log: %+v", d)
 	}
+	// "start" has no cost table (no link yet); some later chunk must point at
+	// a switch decision whose cost table DecisionBySeq returns.
+	found, withDecSeq := false, int64(0)
+	for off := 0; !found; off += 500 {
+		p := sender.ChunkLogPage(off, 500, "")
+		if len(p.Rows) == 0 {
+			break
+		}
+		for _, r := range p.Rows {
+			if r.DecisionSeq > 0 {
+				withDecSeq = r.DecisionSeq
+				if lk := sender.DecisionBySeq(r.DecisionSeq); lk.Found && len(lk.Decision.Costs) > 0 {
+					found = true
+					break
+				}
+			}
+		}
+	}
+	if withDecSeq == 0 || !found {
+		t.Fatalf("no chunk points at a decision with costs (last decisionSeq %d)", withDecSeq)
+	}
+	tp := sender.DecisionTerminalPage(0, 500, "", "")
+	if tp.Total == 0 || len(tp.Lines) == 0 || tp.Lines[0].Text == "" {
+		t.Fatalf("terminal page: %+v", tp)
+	}
+	dlog, err := sender.ExportDecisionLog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, _ := os.ReadFile(dlog)
+	dl := strings.Split(strings.TrimRight(string(db), "\n"), "\n")
+	if int64(len(dl)) != tp.Total || !strings.HasPrefix(dl[0], "[") {
+		t.Fatalf("decision log %d lines, want %d: %q", len(dl), tp.Total, dl[0])
+	}
 	if got := receiver.ChunkLogPage(0, 10, ""); got.Total != 0 {
 		t.Fatalf("receiver must not log chunks, got %d", got.Total)
 	}

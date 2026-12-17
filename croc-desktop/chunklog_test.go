@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -126,5 +129,95 @@ func TestChunkLogConcurrent(t *testing.T) {
 	wg.Wait()
 	if l.chunkPage(0, 1, "").Total != 1000 {
 		t.Fatal("total")
+	}
+}
+
+func decAt(seq, chunk int64, kind, to string) compress.Decision {
+	return compress.Decision{Seq: seq, Chunk: chunk, Kind: kind, To: to, AtMs: seq * 100,
+		Costs: map[string]float64{"s2": 1e-8}}
+}
+
+func TestDecisionSeqAndTag(t *testing.T) {
+	l := newEvidenceLog(1000, 100)
+	l.addDecision(decAt(1, 1, "start", "s2"))
+	l.addDecision(decAt(2, 3, "measure", "zstd"))
+	l.addDecision(decAt(3, 5, "switch", "zstd"))
+	l.addDecision(decAt(4, 8, "probe", "s2"))
+	l.addDecision(decAt(5, 10, "refresh", "s2"))
+	l.addDecision(decAt(6, 12, "switch", "stored"))
+	for i := int64(1); i <= 14; i++ {
+		r := mkRec(i, "s2")
+		if i == 13 {
+			r.Codec, r.Entropy = "stored", 7.95
+		}
+		l.addChunk(r)
+	}
+	want := map[int64][2]interface{}{
+		1: {int64(1), ""}, 2: {int64(1), ""}, 3: {int64(1), "measure"}, 4: {int64(1), ""},
+		5: {int64(3), ""}, 7: {int64(3), ""}, 8: {int64(3), "probe"}, 10: {int64(3), "refresh"},
+		11: {int64(3), ""}, 12: {int64(6), ""}, 13: {int64(6), "entropy"},
+	}
+	p := l.chunkPage(0, 500, "")
+	for _, r := range p.Rows {
+		if w, ok := want[r.Seq]; ok && (r.DecisionSeq != w[0].(int64) || r.Tag != w[1].(string)) {
+			t.Errorf("chunk %d: got decisionSeq=%d tag=%q want %v", r.Seq, r.DecisionSeq, r.Tag, w)
+		}
+	}
+	// no choosing decision at all -> 0
+	l2 := newEvidenceLog(10, 10)
+	l2.addChunk(mkRec(1, "s2"))
+	if r := l2.chunkPage(0, 5, "").Rows[0]; r.DecisionSeq != 0 || r.Tag != "" {
+		t.Fatalf("empty: %+v", r)
+	}
+}
+
+func TestDecisionTerminalPage(t *testing.T) {
+	l := newEvidenceLog(10, 100)
+	l.addDecision(decAt(1, 1, "start", "s2"))
+	l.addDecision(decAt(2, 3, "switch", "zstd"))
+	l.addDecision(decAt(3, 5, "probe", "s2"))
+	p := l.terminalPage(0, 10, "", "")
+	if p.Total != 3 || p.Filtered != 3 || len(p.Lines) != 3 {
+		t.Fatalf("%+v", p)
+	}
+	for i, ln := range p.Lines {
+		d := l.decs[i]
+		if ln.Text != formatDecision(d) || ln.Seq != d.Seq || ln.AtMs != d.AtMs || ln.Chunk != d.Chunk {
+			t.Fatalf("line %d: %+v", i, ln)
+		}
+	}
+	if p := l.terminalPage(0, 10, "probe", ""); p.Filtered != 1 || p.Lines[0].Kind != "probe" {
+		t.Fatalf("kind: %+v", p)
+	}
+	if p := l.terminalPage(0, 10, "all", "SWITCH"); p.Filtered != 1 || p.Lines[0].Kind != "switch" {
+		t.Fatalf("query: %+v", p)
+	}
+	if p := l.terminalPage(50, 10, "", ""); p.Lines == nil || len(p.Lines) != 0 {
+		t.Fatalf("out of range: %+v", p)
+	}
+	if d, ok := l.decisionBySeq(2); !ok || d.Kind != "switch" {
+		t.Fatal("bySeq")
+	}
+	if _, ok := l.decisionBySeq(99); ok {
+		t.Fatal("bySeq missing")
+	}
+}
+
+func TestExportDecisionLog(t *testing.T) {
+	l := newEvidenceLog(10, 100)
+	for i := int64(1); i <= 5; i++ {
+		l.addDecision(decAt(i, i, "probe", "s2"))
+	}
+	path := filepath.Join(t.TempDir(), "d.log")
+	if err := writeDecisionLog(path, l); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	if len(lines) != 5 || !strings.HasPrefix(lines[0], "[00:00:00.100] ") || !strings.HasPrefix(lines[4], "[00:00:00.500] ") {
+		t.Fatalf("%q", lines)
+	}
+	if fmtAtMs(3723004) != "01:02:03.004" {
+		t.Fatal(fmtAtMs(3723004))
 	}
 }
