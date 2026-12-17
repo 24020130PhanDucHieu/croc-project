@@ -3,7 +3,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/24020130PhanDucHieu/croc-project/main/release/linux/install.sh | bash
 set -euo pipefail
 
-BASE="https://raw.githubusercontent.com/24020130PhanDucHieu/croc-project/main/release/linux"
+BRANCH="${CROC_BRANCH:-main}"
+BASE="https://raw.githubusercontent.com/24020130PhanDucHieu/croc-project/$BRANCH/release/linux"
 DIR="${CROC_DESKTOP_DIR:-$HOME/.local/share/croc-desktop}"
 BIN="$DIR/croc-desktop-linux"
 
