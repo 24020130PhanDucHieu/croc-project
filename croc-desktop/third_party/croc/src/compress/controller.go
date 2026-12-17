@@ -23,9 +23,10 @@ type Config struct {
 	RatioJump float64
 	// Alpha is the EWMA weight of a new sample, in (0, 1].
 	Alpha float64
-	// MaxLinkRate caps the link rate (bytes/s) a single send may claim. A send
-	// absorbed by a TCP buffer returns in microseconds and would otherwise
-	// look like an unbounded link.
+	// MaxLinkRate caps the link rate (bytes/s). It limits what a single send may
+	// claim (a send absorbed by a TCP buffer returns in microseconds and would
+	// otherwise look like an unbounded link) and the wall-clock estimate after
+	// it has been raised because the link looked idle (see linkwindow.go).
 	MaxLinkRate float64
 	// EntropySkip: ChooseFor sends a chunk stored, without probing, when its
 	// order-0 entropy (bits per byte) is at or above this value.
@@ -39,6 +40,11 @@ type Config struct {
 	// send, so the slower stage decides: max(1/speed, ratio/link)). croc sends
 	// over several connections at once, which is closer to the pipelined model.
 	Pipeline bool
+	// SwitchMargin: the regular choice moves away from the codec used for the
+	// previous chunk only when the new one is estimated to cost at least this
+	// fraction less per raw byte (0.12 = 12%). It stops two near-equal codecs
+	// from trading places on estimate noise. A negative value disables it.
+	SwitchMargin float64
 }
 
 // DefaultConfig returns the controller defaults.
@@ -54,6 +60,7 @@ func DefaultConfig() Config {
 		EntropySkip:     7.9,
 		ProbeBackoffMax: 8,
 		Pipeline:        false,
+		SwitchMargin:    0.12,
 	}
 }
 
@@ -64,6 +71,9 @@ type Observation struct {
 	WireBytes   int           // bytes handed to the link after encoding
 	CompressDur time.Duration // time spent encoding (zero for stored)
 	SendDur     time.Duration // time the send call took
+	// At is when the send returned. Zero means "now" on the real clock; tests and
+	// simulations set it to drive the link estimate with a fake clock.
+	At time.Time
 }
 
 // Stats summarises what a Controller has seen.
@@ -98,10 +108,11 @@ func (s *codecStat) measured() bool { return s.hasRatio && s.hasSpeed }
 type Controller struct {
 	mu          sync.Mutex
 	cfg         Config
-	link        float64 // wire bytes per second: linkBytes / linkTime
+	link        float64 // wire bytes per second the controller plans with
 	linkBytes   float64 // decayed sum of wire bytes over sends that took time
 	linkTime    float64 // decayed sum of send seconds (clamped, see Observe)
 	hasLink     bool
+	win         linkRing
 	stat        map[Codec]*codecStat
 	storedRun   int
 	compressRun int // chunks sent compressed since the last refresh
@@ -159,6 +170,9 @@ func NewController(cfg Config) *Controller {
 	if cfg.ProbeBackoffMax <= 0 {
 		cfg.ProbeBackoffMax = d.ProbeBackoffMax
 	}
+	if cfg.SwitchMargin == 0 {
+		cfg.SwitchMargin = d.SwitchMargin
+	}
 	c := &Controller{cfg: cfg, stat: map[Codec]*codecStat{}, perCodec: map[Codec]int64{}, probeMult: 1}
 	for _, k := range cfg.Candidates {
 		c.stat[k] = &codecStat{}
@@ -182,19 +196,7 @@ func (c *Controller) Observe(o Observation) {
 	c.wire += int64(o.WireBytes)
 	c.perCodec[o.Codec] += int64(o.RawBytes)
 
-	if o.WireBytes > 0 && o.SendDur > 0 {
-		// Link rate = decayed sum of bytes / decayed sum of send time. Unlike an
-		// average of per-send rates, a send absorbed by a TCP buffer (returns in
-		// microseconds) adds almost no time, so it cannot dominate the estimate.
-		// Its duration is clamped so it cannot claim more than MaxLinkRate.
-		dur := o.SendDur.Seconds()
-		if floor := float64(o.WireBytes) / c.cfg.MaxLinkRate; dur < floor {
-			dur = floor
-		}
-		decay := 1 - c.cfg.Alpha
-		c.linkBytes = c.linkBytes*decay + float64(o.WireBytes)
-		c.linkTime = c.linkTime*decay + dur
-		c.link = c.linkBytes / c.linkTime
+	if c.updateLink(o) {
 		c.hasLink = true
 		if c.linkAtEvent == 0 {
 			c.linkAtEvent = c.link
@@ -386,7 +388,13 @@ func (c *Controller) Choose() Codec {
 	best, bestCost := CodecStored, storedCost
 	cand, candCost := c.bestCandidate()
 	if candCost < bestCost {
-		best = cand
+		best, bestCost = cand, candCost
+	}
+	if c.hasChoice && best != c.lastChoice && c.cfg.SwitchMargin > 0 {
+		// Stay on the previous codec unless the new one is clearly cheaper.
+		if prev, ok := c.choiceCost(c.lastChoice, storedCost); ok && bestCost > prev*(1-c.cfg.SwitchMargin) {
+			best = c.lastChoice
+		}
 	}
 	if best != CodecStored {
 		c.storedRun = 0
@@ -421,6 +429,19 @@ func (c *Controller) Choose() Codec {
 	c.noteChoice(CodecStored)
 	c.storedRun++
 	return CodecStored
+}
+
+// choiceCost is the estimated time per raw byte of sending through k, and
+// whether k is known well enough to say. Caller holds c.mu.
+func (c *Controller) choiceCost(k Codec, storedCost float64) (float64, bool) {
+	if k == CodecStored {
+		return storedCost, true
+	}
+	st := c.stat[k]
+	if st == nil || !st.measured() {
+		return 0, false
+	}
+	return c.cost(st), true
 }
 
 // oldest returns the candidate measured longest ago, skipping skip. Ties go to

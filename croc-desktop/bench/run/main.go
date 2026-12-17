@@ -27,6 +27,9 @@ import (
 	"croc-desktop/bench/proxy"
 )
 
+// linkBuffer is the proxy's queue per direction in bytes (the -buffer flag).
+var linkBuffer int64
+
 type variant struct {
 	name  string
 	exe   string
@@ -45,9 +48,11 @@ func main() {
 		work        = flag.String("dir", `D:\croc-bench`, "scratch directory (needs size*3 free)")
 		basePort    = flag.Int("port", 9109, "first relay port")
 		timeout     = flag.Duration("timeout", 30*time.Minute, "per-transfer timeout")
+		bufferArg   = flag.Float64("buffer", 0, "relay-like buffer per direction in MiB in front of the rate limit (0 = none; see proxy.NewBufferedLink)")
 		fileArg     = flag.String("file", "", "send this existing file (a copy the caller made) instead of generated data; not deleted afterwards")
 	)
 	flag.Parse()
+	linkBuffer = int64(*bufferArg * (1 << 20))
 	keepAwake()
 
 	variants, err := parseVariants(*variantsArg)
@@ -184,7 +189,7 @@ func runOnce(v variant, src, wantHash string, mbps float64, basePort int, work s
 	}
 	defer func() { cancel(); relay.Wait() }()
 
-	link := proxy.NewLink(int64(mbps * 1e6 / 8))
+	link := proxy.NewBufferedLink(int64(mbps*1e6/8), linkBuffer)
 	var proxies []*proxy.Proxy
 	defer func() {
 		for _, p := range proxies {

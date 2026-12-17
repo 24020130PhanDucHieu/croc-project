@@ -20,7 +20,10 @@ const burst = 32 << 10
 // limit applies to the whole link, not to each port.
 type Link struct {
 	up, down *rate.Limiter // client->upstream, upstream->client
-	wire     atomic.Int64
+	// upBuf, downBuf, when set, are byte budgets for a queue in front of each
+	// limiter (see NewBufferedLink); nil means no queue.
+	upBuf, downBuf *budget
+	wire           atomic.Int64
 }
 
 // NewLink returns a link limited to bytesPerSec per direction (<= 0: unlimited).
@@ -31,6 +34,63 @@ func NewLink(bytesPerSec int64) *Link {
 		l.down = rate.NewLimiter(rate.Limit(bytesPerSec), burst)
 	}
 	return l
+}
+
+// NewBufferedLink is NewLink with a relay-like queue in front of the rate limit:
+// up to bufBytes per direction (shared by all connections on the link) are
+// accepted from the sender at once and drained at the limited rate. A sender
+// then sees writes that return instantly until the queue is full and block
+// while it drains, as with a relay or a path with big socket buffers, which
+// NewLink (it only buffers the OS socket buffers and one 32 KiB read) does not
+// reproduce. bufBytes <= 0 behaves as NewLink.
+func NewBufferedLink(bytesPerSec, bufBytes int64) *Link {
+	l := NewLink(bytesPerSec)
+	if bytesPerSec > 0 && bufBytes > 0 {
+		l.upBuf, l.downBuf = newBudget(bufBytes), newBudget(bufBytes)
+	}
+	return l
+}
+
+// budget is a counting limit on queued bytes.
+type budget struct {
+	mu        sync.Mutex
+	cond      *sync.Cond
+	used, cap int64
+	stopped   bool
+}
+
+func newBudget(capBytes int64) *budget {
+	b := &budget{cap: capBytes}
+	b.cond = sync.NewCond(&b.mu)
+	return b
+}
+
+// acquire waits until n more bytes fit, or the budget is stopped (false).
+func (b *budget) acquire(n int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for b.used > 0 && b.used+n > b.cap && !b.stopped {
+		b.cond.Wait()
+	}
+	if b.stopped {
+		return false
+	}
+	b.used += n
+	return true
+}
+
+func (b *budget) release(n int64) {
+	b.mu.Lock()
+	b.used -= n
+	b.mu.Unlock()
+	b.cond.Broadcast()
+}
+
+func (b *budget) stop() {
+	b.mu.Lock()
+	b.stopped = true
+	b.mu.Unlock()
+	b.cond.Broadcast()
 }
 
 // WireBytes returns the total bytes forwarded over the link in both directions.
@@ -74,6 +134,11 @@ func (p *Proxy) WireBytes() int64 { return p.link.WireBytes() }
 // Close stops accepting and tears down open connections.
 func (p *Proxy) Close() error {
 	p.cancel()
+	for _, b := range []*budget{p.link.upBuf, p.link.downBuf} {
+		if b != nil {
+			b.stop()
+		}
+	}
 	err := p.ln.Close()
 	p.wg.Wait()
 	return err
@@ -102,8 +167,8 @@ func (p *Proxy) handle(client net.Conn) {
 	go func() { <-p.ctx.Done(); client.Close(); server.Close() }()
 
 	done := make(chan struct{}, 2)
-	go func() { p.pipe(server, client, p.link.up); closeWrite(server); done <- struct{}{} }()
-	go func() { p.pipe(client, server, p.link.down); closeWrite(client); done <- struct{}{} }()
+	go func() { p.pipe(server, client, p.link.up, p.link.upBuf); closeWrite(server); done <- struct{}{} }()
+	go func() { p.pipe(client, server, p.link.down, p.link.downBuf); closeWrite(client); done <- struct{}{} }()
 	<-done
 	<-done
 }
@@ -114,7 +179,11 @@ func closeWrite(c net.Conn) {
 	}
 }
 
-func (p *Proxy) pipe(dst io.Writer, src io.Reader, lim *rate.Limiter) {
+func (p *Proxy) pipe(dst io.Writer, src io.Reader, lim *rate.Limiter, bud *budget) {
+	if bud != nil {
+		p.pipeQueued(dst, src, lim, bud)
+		return
+	}
 	buf := make([]byte, burst)
 	for {
 		n, err := src.Read(buf)
@@ -133,4 +202,76 @@ func (p *Proxy) pipe(dst io.Writer, src io.Reader, lim *rate.Limiter) {
 			return
 		}
 	}
+}
+
+// pipeQueued forwards src to dst through a queue whose bytes count against bud:
+// the reader keeps accepting data until the budget is spent, a writer drains the
+// queue at the limiter's rate.
+func (p *Proxy) pipeQueued(dst io.Writer, src io.Reader, lim *rate.Limiter, bud *budget) {
+	var (
+		mu     sync.Mutex
+		cond   = sync.NewCond(&mu)
+		q      [][]byte
+		closed bool
+	)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			mu.Lock()
+			for len(q) == 0 && !closed {
+				cond.Wait()
+			}
+			if len(q) == 0 {
+				mu.Unlock()
+				return
+			}
+			b := q[0]
+			q = q[1:]
+			mu.Unlock()
+			err := lim.WaitN(p.ctx, len(b))
+			if err == nil {
+				_, err = dst.Write(b)
+			}
+			bud.release(int64(len(b)))
+			if err != nil {
+				// keep draining the budget so the reader cannot block on it
+				mu.Lock()
+				for _, r := range q {
+					bud.release(int64(len(r)))
+				}
+				q, closed = nil, true
+				mu.Unlock()
+				return
+			}
+			p.link.wire.Add(int64(len(b)))
+		}
+	}()
+	buf := make([]byte, burst)
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			if !bud.acquire(int64(n)) {
+				break
+			}
+			b := append([]byte(nil), buf[:n]...)
+			mu.Lock()
+			if closed {
+				mu.Unlock()
+				bud.release(int64(n))
+				break
+			}
+			q = append(q, b)
+			mu.Unlock()
+			cond.Signal()
+		}
+		if err != nil {
+			break
+		}
+	}
+	mu.Lock()
+	closed = true
+	mu.Unlock()
+	cond.Broadcast()
+	<-done
 }

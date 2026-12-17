@@ -38,6 +38,11 @@ type Result struct {
 	Mix   [4]int        // chunks per codec
 }
 
+// simEpoch is the fake clock's origin: observations carry At = simEpoch + the
+// simulated time, so the controller's wall-clock link estimate runs on
+// simulated time, not on how fast this replay executes.
+var simEpoch = time.Unix(1_700_000_000, 0)
+
 func secs(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }
 
 type linkState struct {
@@ -67,7 +72,7 @@ func run(chunks []Chunk, l Link, pick func(i int) compress.Codec, observe func(c
 		t += ch.Enc[c]
 		ret := st.send(t, ch.Wire[c])
 		if observe != nil {
-			o := compress.Observation{Codec: c, RawBytes: ch.Raw, WireBytes: ch.Wire[c], SendDur: ret - t}
+			o := compress.Observation{Codec: c, RawBytes: ch.Raw, WireBytes: ch.Wire[c], SendDur: ret - t, At: simEpoch.Add(ret)}
 			if c != compress.CodecStored {
 				o.CompressDur = ch.Enc[c]
 			}
@@ -102,7 +107,7 @@ func runLanes(chunks []Chunk, l Link, lanes int, pick func(i int) compress.Codec
 		t := free[k] + ch.Enc[c]
 		ret := st.send(t, ch.Wire[c])
 		if observe != nil {
-			o := compress.Observation{Codec: c, RawBytes: ch.Raw, WireBytes: ch.Wire[c], SendDur: ret - t}
+			o := compress.Observation{Codec: c, RawBytes: ch.Raw, WireBytes: ch.Wire[c], SendDur: ret - t, At: simEpoch.Add(ret)}
 			if c != compress.CodecStored {
 				o.CompressDur = ch.Enc[c]
 			}
