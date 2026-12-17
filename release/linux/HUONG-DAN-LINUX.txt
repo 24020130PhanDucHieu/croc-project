@@ -1,3 +1,8 @@
+CACH NHANH (khuyen dung): mot lenh, tu tai ban moi nhat tu GitHub va mo luon:
+   curl -fsSL https://raw.githubusercontent.com/24020130PhanDucHieu/croc-project/main/release/linux/install.sh | bash
+Chay lai lenh nay moi lan muon cap nhat len ban moi. Ban cai nam o ~/.local/share/croc-desktop/
+
+CACH THU CONG:
 croc-desktop cho Linux (Linux Mint 22 / Ubuntu 24.04, 64-bit)
 
 1. Cai thu vien chay (mot lan):
