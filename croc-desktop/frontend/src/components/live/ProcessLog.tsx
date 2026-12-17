@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ChunkRecord, Decision, ProcessStep } from "../../api";
 import { useT } from "../../i18n";
 import { LOG_FILTERS, LogCategory, LogItem, buildLog, filterLog } from "../../processLog";
@@ -29,7 +29,7 @@ function Icon({ category }: { category: LogCategory }) {
   );
 }
 
-function Row({ item }: { item: LogItem }) {
+export function Row({ item }: { item: LogItem }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const expandable = Boolean(item.rows?.length);
@@ -90,12 +90,20 @@ export default function ProcessLog({
   decisions,
   chunks,
   analyzing = false,
+  title,
+  bare = false,
+  chunkPager,
 }: {
   analysis?: ProcessStep[];
   live?: ProcessStep[];
   decisions?: Decision[];
   chunks?: ChunkRecord[];
   analyzing?: boolean;
+  title?: string;
+  /** no card chrome, for use inside another panel */
+  bare?: boolean;
+  /** full paged chunk log, shown under the "Từng chunk" chip */
+  chunkPager?: ReactNode;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<"all" | LogCategory>("all");
@@ -108,13 +116,13 @@ export default function ProcessLog({
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [shown.length]);
   return (
-    <section className="card plog" aria-label={t("plog.title")}>
+    <section className={bare ? "plog plog-bare" : "card plog"} aria-label={title ?? t("plog.title")}>
       <header className="panel-head">
-        <h3 className="panel-title">{t("plog.title")}</h3>
+        <h3 className="panel-title">{title ?? t("plog.title")}</h3>
         <span className="badge">{t("plog.count", { n: String(items.length) })}</span>
       </header>
       <div className="plog-filters" role="group" aria-label={t("plog.filter")}>
-        {LOG_FILTERS.map((f) => (
+        {LOG_FILTERS.filter((f) => f === "all" || (f === "chunk" && chunkPager) || items.some((i) => i.category === f)).map((f) => (
           <button
             key={f}
             type="button"
@@ -126,7 +134,9 @@ export default function ProcessLog({
           </button>
         ))}
       </div>
-      {shown.length === 0 ? (
+      {filter === "chunk" && chunkPager ? (
+        chunkPager
+      ) : shown.length === 0 ? (
         <p className="hint plog-empty" aria-live="polite">
           {analyzing ? t("tech.auto.analyzing") : t("plog.empty")}
         </p>

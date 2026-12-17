@@ -48,6 +48,149 @@ export class AppInfo {
     }
 }
 
+export class ChunkLogPageResult {
+    "total": number;
+    "filtered": number;
+    "offset": number;
+    "rows": ChunkLogRow[];
+    "dropped": number;
+    "truncated": boolean;
+    "active": boolean;
+
+    /** Creates a new ChunkLogPageResult instance. */
+    constructor($$source: Partial<ChunkLogPageResult> = {}) {
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("filtered" in $$source)) {
+            this["filtered"] = 0;
+        }
+        if (!("offset" in $$source)) {
+            this["offset"] = 0;
+        }
+        if (!("rows" in $$source)) {
+            this["rows"] = [];
+        }
+        if (!("dropped" in $$source)) {
+            this["dropped"] = 0;
+        }
+        if (!("truncated" in $$source)) {
+            this["truncated"] = false;
+        }
+        if (!("active" in $$source)) {
+            this["active"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ChunkLogPageResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ChunkLogPageResult {
+        const $$createField3_0 = $$createType1;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("rows" in $$parsedSource) {
+            $$parsedSource["rows"] = $$createField3_0($$parsedSource["rows"]);
+        }
+        return new ChunkLogPageResult($$parsedSource as Partial<ChunkLogPageResult>);
+    }
+}
+
+export class ChunkLogRow {
+    "seq": number;
+    "codec": string;
+    "raw": number;
+    "wire": number;
+
+    /**
+     * -1 when not measured
+     */
+    "entropy": number;
+    "encUs": number;
+    "sendUs": number;
+
+    /** Creates a new ChunkLogRow instance. */
+    constructor($$source: Partial<ChunkLogRow> = {}) {
+        if (!("seq" in $$source)) {
+            this["seq"] = 0;
+        }
+        if (!("codec" in $$source)) {
+            this["codec"] = "";
+        }
+        if (!("raw" in $$source)) {
+            this["raw"] = 0;
+        }
+        if (!("wire" in $$source)) {
+            this["wire"] = 0;
+        }
+        if (!("entropy" in $$source)) {
+            this["entropy"] = 0;
+        }
+        if (!("encUs" in $$source)) {
+            this["encUs"] = 0;
+        }
+        if (!("sendUs" in $$source)) {
+            this["sendUs"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ChunkLogRow instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ChunkLogRow {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ChunkLogRow($$parsedSource as Partial<ChunkLogRow>);
+    }
+}
+
+export class DecisionLogPageResult {
+    "total": number;
+    "filtered": number;
+    "offset": number;
+    "rows": compress$0.Decision[];
+    "dropped": number;
+    "truncated": boolean;
+
+    /** Creates a new DecisionLogPageResult instance. */
+    constructor($$source: Partial<DecisionLogPageResult> = {}) {
+        if (!("total" in $$source)) {
+            this["total"] = 0;
+        }
+        if (!("filtered" in $$source)) {
+            this["filtered"] = 0;
+        }
+        if (!("offset" in $$source)) {
+            this["offset"] = 0;
+        }
+        if (!("rows" in $$source)) {
+            this["rows"] = [];
+        }
+        if (!("dropped" in $$source)) {
+            this["dropped"] = 0;
+        }
+        if (!("truncated" in $$source)) {
+            this["truncated"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DecisionLogPageResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DecisionLogPageResult {
+        const $$createField3_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("rows" in $$parsedSource) {
+            $$parsedSource["rows"] = $$createField3_0($$parsedSource["rows"]);
+        }
+        return new DecisionLogPageResult($$parsedSource as Partial<DecisionLogPageResult>);
+    }
+}
+
 /**
  * SavedCode is a remembered receive code (favorite), managed from the
  * Receive view.
@@ -193,8 +336,8 @@ export class Settings {
      * Creates a new Settings instance from a string or object.
      */
     static createFrom($$source: any = {}): Settings {
-        const $$createField19_0 = $$createType1;
-        const $$createField21_0 = $$createType3;
+        const $$createField19_0 = $$createType5;
+        const $$createField21_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("savedCodes" in $$parsedSource) {
             $$parsedSource["savedCodes"] = $$createField19_0($$parsedSource["savedCodes"]);
@@ -246,7 +389,7 @@ export class SpeedTestResult {
      * Creates a new SpeedTestResult instance from a string or object.
      */
     static createFrom($$source: any = {}): SpeedTestResult {
-        const $$createField1_0 = $$createType4;
+        const $$createField1_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rttMs" in $$parsedSource) {
             $$parsedSource["rttMs"] = $$createField1_0($$parsedSource["rttMs"]);
@@ -327,7 +470,7 @@ export class chunkStats {
      * Creates a new chunkStats instance from a string or object.
      */
     static createFrom($$source: any = {}): chunkStats {
-        const $$createField3_0 = $$createType5;
+        const $$createField3_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("perCodec" in $$parsedSource) {
             $$parsedSource["perCodec"] = $$createField3_0($$parsedSource["perCodec"]);
@@ -371,7 +514,7 @@ export class compressionSummary {
      * Creates a new compressionSummary instance from a string or object.
      */
     static createFrom($$source: any = {}): compressionSummary {
-        const $$createField2_0 = $$createType5;
+        const $$createField2_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("codecMix" in $$parsedSource) {
             $$parsedSource["codecMix"] = $$createField2_0($$parsedSource["codecMix"]);
@@ -400,8 +543,8 @@ export class controllerFacts {
      * Creates a new controllerFacts instance from a string or object.
      */
     static createFrom($$source: any = {}): controllerFacts {
-        const $$createField0_0 = $$createType6;
-        const $$createField1_0 = $$createType7;
+        const $$createField0_0 = $$createType10;
+        const $$createField1_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("config" in $$parsedSource) {
             $$parsedSource["config"] = $$createField0_0($$parsedSource["config"]);
@@ -495,8 +638,8 @@ export class historyItem {
      * Creates a new historyItem instance from a string or object.
      */
     static createFrom($$source: any = {}): historyItem {
-        const $$createField7_0 = $$createType9;
-        const $$createField11_0 = $$createType11;
+        const $$createField7_0 = $$createType13;
+        const $$createField11_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField7_0($$parsedSource["files"]);
@@ -604,15 +747,15 @@ export class monitorReport {
      * Creates a new monitorReport instance from a string or object.
      */
     static createFrom($$source: any = {}): monitorReport {
-        const $$createField3_0 = $$createType13;
-        const $$createField4_0 = $$createType15;
-        const $$createField5_0 = $$createType17;
-        const $$createField6_0 = $$createType19;
-        const $$createField7_0 = $$createType20;
-        const $$createField8_0 = $$createType21;
-        const $$createField9_0 = $$createType22;
-        const $$createField11_0 = $$createType2;
-        const $$createField12_0 = $$createType24;
+        const $$createField3_0 = $$createType17;
+        const $$createField4_0 = $$createType19;
+        const $$createField5_0 = $$createType3;
+        const $$createField6_0 = $$createType21;
+        const $$createField7_0 = $$createType22;
+        const $$createField8_0 = $$createType23;
+        const $$createField9_0 = $$createType24;
+        const $$createField11_0 = $$createType6;
+        const $$createField12_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("stages" in $$parsedSource) {
             $$parsedSource["stages"] = $$createField3_0($$parsedSource["stages"]);
@@ -683,7 +826,7 @@ export class processStep {
      * Creates a new processStep instance from a string or object.
      */
     static createFrom($$source: any = {}): processStep {
-        const $$createField4_0 = $$createType26;
+        const $$createField4_0 = $$createType28;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("rows" in $$parsedSource) {
             $$parsedSource["rows"] = $$createField4_0($$parsedSource["rows"]);
@@ -752,8 +895,8 @@ export class protocolFacts {
      * Creates a new protocolFacts instance from a string or object.
      */
     static createFrom($$source: any = {}): protocolFacts {
-        const $$createField9_0 = $$createType7;
-        const $$createField10_0 = $$createType7;
+        const $$createField9_0 = $$createType11;
+        const $$createField10_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("codecs" in $$parsedSource) {
             $$parsedSource["codecs"] = $$createField9_0($$parsedSource["codecs"]);
@@ -796,10 +939,10 @@ export class recordedBenchmarks {
      * Creates a new recordedBenchmarks instance from a string or object.
      */
     static createFrom($$source: any = {}): recordedBenchmarks {
-        const $$createField0_0 = $$createType28;
-        const $$createField1_0 = $$createType30;
-        const $$createField2_0 = $$createType32;
-        const $$createField3_0 = $$createType7;
+        const $$createField0_0 = $$createType30;
+        const $$createField1_0 = $$createType32;
+        const $$createField2_0 = $$createType34;
+        const $$createField3_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("final" in $$parsedSource) {
             $$parsedSource["final"] = $$createField0_0($$parsedSource["final"]);
@@ -951,7 +1094,7 @@ export class recordedRelayRow {
      * Creates a new recordedRelayRow instance from a string or object.
      */
     static createFrom($$source: any = {}): recordedRelayRow {
-        const $$createField3_0 = $$createType7;
+        const $$createField3_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sources" in $$parsedSource) {
             $$parsedSource["sources"] = $$createField3_0($$parsedSource["sources"]);
@@ -978,7 +1121,7 @@ export class relayState {
      * Creates a new relayState instance from a string or object.
      */
     static createFrom($$source: any = {}): relayState {
-        const $$createField1_0 = $$createType7;
+        const $$createField1_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("ports" in $$parsedSource) {
             $$parsedSource["ports"] = $$createField1_0($$parsedSource["ports"]);
@@ -1095,10 +1238,10 @@ export class runRecord {
      * Creates a new runRecord instance from a string or object.
      */
     static createFrom($$source: any = {}): runRecord {
-        const $$createField6_0 = $$createType2;
-        const $$createField15_0 = $$createType5;
-        const $$createField16_0 = $$createType24;
-        const $$createField17_0 = $$createType33;
+        const $$createField6_0 = $$createType6;
+        const $$createField15_0 = $$createType9;
+        const $$createField16_0 = $$createType26;
+        const $$createField17_0 = $$createType35;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("technique" in $$parsedSource) {
             $$parsedSource["technique"] = $$createField6_0($$parsedSource["technique"]);
@@ -1261,8 +1404,8 @@ export class techniqueAdvice {
      * Creates a new techniqueAdvice instance from a string or object.
      */
     static createFrom($$source: any = {}): techniqueAdvice {
-        const $$createField0_0 = $$createType2;
-        const $$createField10_0 = $$createType35;
+        const $$createField0_0 = $$createType6;
+        const $$createField10_0 = $$createType37;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tech" in $$parsedSource) {
             $$parsedSource["tech"] = $$createField0_0($$parsedSource["tech"]);
@@ -1302,7 +1445,7 @@ export class techniquePreset {
      * Creates a new techniquePreset instance from a string or object.
      */
     static createFrom($$source: any = {}): techniquePreset {
-        const $$createField3_0 = $$createType2;
+        const $$createField3_0 = $$createType6;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tech" in $$parsedSource) {
             $$parsedSource["tech"] = $$createField3_0($$parsedSource["tech"]);
@@ -1312,39 +1455,41 @@ export class techniquePreset {
 }
 
 // Private type creation functions
-const $$createType0 = SavedCode.createFrom;
+const $$createType0 = ChunkLogRow.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = croc$0.Technique.createFrom;
-const $$createType3 = $Create.Nullable($$createType2);
-const $$createType4 = $Create.Array($Create.Any);
-const $$createType5 = $Create.Map($Create.Any, $Create.Any);
-const $$createType6 = compress$0.Config.createFrom;
-const $$createType7 = $Create.Array($Create.Any);
-const $$createType8 = historyFile.createFrom;
-const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = compressionSummary.createFrom;
-const $$createType11 = $Create.Nullable($$createType10);
-const $$createType12 = croc$0.Stage.createFrom;
+const $$createType2 = compress$0.Decision.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = SavedCode.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = croc$0.Technique.createFrom;
+const $$createType7 = $Create.Nullable($$createType6);
+const $$createType8 = $Create.Array($Create.Any);
+const $$createType9 = $Create.Map($Create.Any, $Create.Any);
+const $$createType10 = compress$0.Config.createFrom;
+const $$createType11 = $Create.Array($Create.Any);
+const $$createType12 = historyFile.createFrom;
 const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = croc$0.ConnStats.createFrom;
-const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = compress$0.Decision.createFrom;
+const $$createType14 = compressionSummary.createFrom;
+const $$createType15 = $Create.Nullable($$createType14);
+const $$createType16 = croc$0.Stage.createFrom;
 const $$createType17 = $Create.Array($$createType16);
-const $$createType18 = compress$0.Explanation.createFrom;
-const $$createType19 = $Create.Nullable($$createType18);
-const $$createType20 = croc$0.SecurityInfo.createFrom;
-const $$createType21 = $Create.Map($Create.Any, $Create.Any);
-const $$createType22 = chunkStats.createFrom;
-const $$createType23 = seriesPoint.createFrom;
-const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = stepRow.createFrom;
+const $$createType18 = croc$0.ConnStats.createFrom;
+const $$createType19 = $Create.Array($$createType18);
+const $$createType20 = compress$0.Explanation.createFrom;
+const $$createType21 = $Create.Nullable($$createType20);
+const $$createType22 = croc$0.SecurityInfo.createFrom;
+const $$createType23 = $Create.Map($Create.Any, $Create.Any);
+const $$createType24 = chunkStats.createFrom;
+const $$createType25 = seriesPoint.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = recordedFinalRow.createFrom;
+const $$createType27 = stepRow.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = recordedLitRow.createFrom;
+const $$createType29 = recordedFinalRow.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = recordedRelayRow.createFrom;
+const $$createType31 = recordedLitRow.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = $Create.Map($Create.Any, $Create.Any);
-const $$createType34 = processStep.createFrom;
-const $$createType35 = $Create.Array($$createType34);
+const $$createType33 = recordedRelayRow.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = $Create.Map($Create.Any, $Create.Any);
+const $$createType36 = processStep.createFrom;
+const $$createType37 = $Create.Array($$createType36);

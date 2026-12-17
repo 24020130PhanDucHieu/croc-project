@@ -1245,7 +1245,7 @@ button.chip.chip-on {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
-  color: var(--color-ink);
+  color: inherit;
 }
 
 .stream-bar {
@@ -2005,3 +2005,18 @@ button.plog-head:hover {
     transition: none;
   }
 }
+
+/* paged chunk/decision logs */
+.plog-bare { padding: 0; border: 0; box-shadow: none; background: transparent; }
+.pager { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: center; margin-top: .75rem; }
+.pager-box { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--muted, #5b6472); }
+.pager-input { width: 4.2rem; text-align: center; padding: .25rem .4rem; }
+.pager-follow { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.warn-text { color: #b45309; font-size: .85rem; margin: .4rem 0; }
+.stream .plog-list { max-height: 30rem; }
+
+/* full chunk log: no connection column */
+.stream-row.clog-row { grid-template-columns: 4.6rem 7.5rem 1fr 9.5rem 4.5rem 8.5rem; }
+@media (max-width: 720px) { .stream-row.clog-row { grid-template-columns: 3.6rem 6rem 1fr 7rem; } }
+
+.stream > .hint { margin: .45rem 0; }

@@ -152,12 +152,13 @@ type monitorPoller struct {
 	lastWire     int64
 	dataStart    time.Time // the series time origin: when data started to flow
 	seriesOn     bool
+	log          *evidenceLog // every chunk and decision of this send, for paging
 }
 
 func startMonitorPoller(snap func(int64, int64) croc.MonitorSnapshot, emit func(string, interface{}),
 	logLine func(string), interval time.Duration) *monitorPoller {
 	p := &monitorPoller{snap: snap, emit: emit, logLine: logLine, start: time.Now(),
-		stop: make(chan struct{}), done: make(chan struct{})}
+		stop: make(chan struct{}), done: make(chan struct{}), log: newEvidenceLog(maxLogChunks, maxLogDecisions)}
 	p.report.StartedAt = p.start
 	p.lastPollAt = p.start // the first speed point is measured from the start
 	go func() {
@@ -186,10 +187,16 @@ func (p *monitorPoller) poll(final bool) {
 	for _, r := range s.Chunks {
 		if r.Seq > p.lastChunk {
 			p.report.Chunks.add(r)
+				if s.Side != "receive" {
+					p.log.addChunk(r)
+				}
 			p.lastChunk = r.Seq
 		}
 	}
 	p.report.Chunks.Missed += s.DroppedChunks // chunks that left the ring before this poll
+	if s.Side != "receive" {
+		p.log.addMissedChunks(s.DroppedChunks)
+	}
 	p.addSeriesPoint(final)
 	if s.LastChunkSeq > p.lastChunk {
 		p.lastChunk = s.LastChunkSeq
@@ -212,6 +219,9 @@ func (p *monitorPoller) poll(final bool) {
 		case d.Seq > p.lastDecision:
 			flush()
 			p.lastDecision = d.Seq
+				if s.Side != "receive" {
+					p.log.addDecision(d)
+				}
 			if len(p.report.Decisions) < maxReportDecisions {
 				p.report.Decisions = append(p.report.Decisions, d)
 			}

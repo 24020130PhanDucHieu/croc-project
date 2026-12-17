@@ -45,6 +45,7 @@ func main() {
 		work        = flag.String("dir", `D:\croc-bench`, "scratch directory (needs size*3 free)")
 		basePort    = flag.Int("port", 9109, "first relay port")
 		timeout     = flag.Duration("timeout", 30*time.Minute, "per-transfer timeout")
+		fileArg     = flag.String("file", "", "send this existing file (a copy the caller made) instead of generated data; not deleted afterwards")
 	)
 	flag.Parse()
 	keepAwake()
@@ -76,13 +77,24 @@ func main() {
 
 	for _, k := range kinds {
 		for _, mbps := range rates {
-			size := datasetSize(mbps, *sizeMiB<<20, *targetSecs)
-			src, err := datasets.Generate(*work, k, size)
-			check(err)
+			var src string
+			var size int64
+			if *fileArg != "" {
+				fi, err := os.Stat(*fileArg)
+				check(err)
+				src, size = *fileArg, fi.Size()
+			} else {
+				size = datasetSize(mbps, *sizeMiB<<20, *targetSecs)
+				var err error
+				src, err = datasets.Generate(*work, k, size)
+				check(err)
+			}
 			want, err := fileHash(src)
 			check(err)
-			for _, v := range variants {
-				for rep := 1; rep <= *reps; rep++ {
+			// Reps are the outer loop and variants the inner one, so the
+			// variants alternate (ABAB...) and slow drift hits both equally.
+			for rep := 1; rep <= *reps; rep++ {
+				for _, v := range variants {
 					sec, wire, ok, sendCPU, recvCPU, sendMix, err := runOnce(v, src, want, mbps, *basePort, *work, *timeout)
 					if err != nil {
 						fmt.Fprintf(os.Stderr, "FAIL %s %gMbps %s rep%d: %v\n", k, mbps, v.name, rep, err)
@@ -94,7 +106,9 @@ func main() {
 					fmt.Printf("%-7s %6gMbps %-12s rep%d %7.2fs size=%dMiB wire=%d ok=%v mix=%s\n", k, mbps, v.name, rep, sec, size>>20, wire, ok, sendMix)
 				}
 			}
-			os.Remove(src)
+			if *fileArg == "" {
+				os.Remove(src)
+			}
 		}
 	}
 }
@@ -254,7 +268,13 @@ func parseVariants(s string) ([]variant, error) {
 		if !found {
 			return nil, fmt.Errorf("bad variant %q", part)
 		}
+		// Keep a leading drive letter (D:) out of the flag separator split.
+		drive := ""
+		if len(rest) >= 2 && rest[1] == ':' {
+			drive, rest = rest[:2], rest[2:]
+		}
 		parts := strings.Split(rest, ":")
+		parts[0] = drive + parts[0]
 		// Absolute: the receiver runs with its own working directory.
 		exe, err := filepath.Abs(parts[0])
 		if err != nil {

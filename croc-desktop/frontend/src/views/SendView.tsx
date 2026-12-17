@@ -19,7 +19,7 @@ import ProcessLog from "../components/live/ProcessLog";
 import { useProcessSteps } from "../useProcessSteps";
 import { deriveRates } from "../compression";
 import { etaSeconds, formatEta } from "../live";
-import type { Technique, TechniqueAdvice } from "../api";
+import type { ProcessStep, Technique, TechniqueAdvice } from "../api";
 import { createAdviceLoader, nextAuto } from "../autotech";
 import { FileRow } from "../components/FileRow";
 
@@ -153,6 +153,8 @@ export default function SendView({
         <StatusCard
           transfer={transfer}
           monitor={monitor}
+          analysis={advice?.steps}
+          steps={process.steps}
           onCancel={() => Backend.CancelTransfer()}
         />
         {(transfer.phase === "done" ||
@@ -263,12 +265,11 @@ export default function SendView({
           analyzing={analyzing}
         />
       )}
-      {mode === "files" && (
+      {mode === "files" && monitor.chunks.length === 0 && monitor.stages.length === 0 && (
         <ProcessLog
           analysis={advice?.steps}
+          title={t("plog.titleWhy")}
           live={process.steps}
-          decisions={monitor.side === "receive" ? undefined : monitor.decisions}
-          chunks={monitor.side === "receive" ? undefined : monitor.chunks}
           analyzing={analyzing}
         />
       )}
@@ -323,11 +324,15 @@ export default function SendView({
 export function StatusCard({
   transfer,
   monitor = emptyMonitor(),
+  analysis,
+  steps,
   onCancel,
   doneContent,
 }: {
   transfer: TransferModel;
   monitor?: MonitorState;
+  analysis?: ProcessStep[];
+  steps?: ProcessStep[];
   onCancel: () => void;
   doneContent?: React.ReactNode;
 }) {
@@ -427,7 +432,7 @@ export function StatusCard({
         stats={transfer.lastStats}
         live={transfer.phase === "transferring"}
       />
-      <LiveDetails m={monitor} />
+      <LiveDetails m={monitor} analysis={analysis} steps={steps} />
       {cancellable && (
         <div className="btn-row">
           <button className="btn btn-ghost" onClick={onCancel}>

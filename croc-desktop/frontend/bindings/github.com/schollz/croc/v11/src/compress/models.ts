@@ -216,7 +216,7 @@ export class Decision {
     "chunk": number;
 
     /**
-     * switch | measure | probe | probe-result | entropy | jump | refresh | link
+     * start | switch | measure | measure-result | probe | probe-result | entropy | jump | refresh | refresh-result | link
      */
     "kind": string;
     "from"?: string;
@@ -264,6 +264,16 @@ export class Decision {
      * merged chunks, kind entropy
      */
     "count"?: number;
+
+    /**
+     * measure-result / refresh-result: measured wire/raw of the sample chunk
+     */
+    "ratio"?: number;
+
+    /**
+     * measure-result / refresh-result: compress speed of the sample, raw bytes/s
+     */
+    "speed"?: number;
 
     /** Creates a new Decision instance. */
     constructor($$source: Partial<Decision> = {}) {

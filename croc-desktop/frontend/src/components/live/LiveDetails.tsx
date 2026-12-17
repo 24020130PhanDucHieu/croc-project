@@ -5,7 +5,10 @@ import { techniqueChips, visibleChunks } from "../../live";
 import { useT } from "../../i18n";
 import { codecColor } from "../CodecBar";
 import ControllerPanel from "../monitor/ControllerPanel";
-import { DecisionLog } from "../monitor/MonitorPanels";
+import { ProcessStep } from "../../api";
+import ChunkLogTable from "./ChunkLogTable";
+import DecisionPager from "./DecisionPager";
+import ProcessLog from "./ProcessLog";
 
 const ROWS = 80;
 
@@ -74,18 +77,27 @@ function ChunkStream({ m }: { m: MonitorState }) {
   );
 }
 
-type Tab = "chunks" | "controller" | "decisions";
+type Tab = "chunks" | "log" | "controller" | "decisions";
 
 /**
  * Detail panel under a running transfer, shared by the Send and Receive tabs:
  * the techniques in use and three live views (chunks, controller, decisions).
  */
-export default function LiveDetails({ m }: { m: MonitorState }) {
+export default function LiveDetails({
+  m,
+  analysis,
+  steps,
+}: {
+  m: MonitorState;
+  analysis?: ProcessStep[];
+  steps?: ProcessStep[];
+}) {
   const t = useT();
-  const [tab, setTab] = useState<Tab>("chunks");
+  const recvSide = m.side === "receive";
+  const [tab, setTab] = useState<Tab>(recvSide ? "chunks" : "log");
   if (m.chunks.length === 0 && m.stages.length === 0) return null;
   const chips = m.techniques ? techniqueChips(m.techniques) : [];
-  const tabs: Tab[] = m.side === "receive" ? ["chunks"] : ["chunks", "controller", "decisions"];
+  const tabs: Tab[] = recvSide ? ["chunks"] : ["log", "controller", "decisions"];
   return (
     <section className="panel live-details" aria-label={t("live.details")}>
       <header className="panel-head">
@@ -119,7 +131,16 @@ export default function LiveDetails({ m }: { m: MonitorState }) {
       </div>
       {tab === "chunks" && <ChunkStream m={m} />}
       {tab === "controller" && <ControllerPanel m={m} />}
-      {tab === "decisions" && <DecisionLog m={m} />}
+      {tab === "log" && (
+        <ProcessLog
+          bare
+          analysis={analysis}
+          live={steps}
+          decisions={m.decisions}
+          chunkPager={<ChunkLogTable active={m.active} />}
+        />
+      )}
+      {tab === "decisions" && <DecisionPager active={m.active} />}
     </section>
   );
 }

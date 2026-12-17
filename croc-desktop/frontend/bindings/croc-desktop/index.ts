@@ -8,6 +8,9 @@ export {
 
 export {
     AppInfo,
+    ChunkLogPageResult,
+    ChunkLogRow,
+    DecisionLogPageResult,
     SavedCode,
     Settings,
     SpeedTestResult

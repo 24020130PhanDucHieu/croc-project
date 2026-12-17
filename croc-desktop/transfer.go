@@ -120,6 +120,7 @@ type transferManager struct {
 	// monitor: polls the client while a transfer runs; lastReport keeps the
 	// finished transfer's report for export
 	poller     *monitorPoller
+	evLog      *evidenceLog // every chunk/decision of the latest send, kept after it ends
 	lastReport *monitorReport
 	traceFile  string
 
@@ -174,6 +175,7 @@ func (t *transferManager) setClient(cr *croc.Client) {
 	}, monitorPollInterval)
 	t.mu.Lock()
 	t.poller = p
+	t.evLog = p.log // a new send starts a fresh log: nothing leaks between runs
 	t.mu.Unlock()
 }
 
