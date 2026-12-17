@@ -9,6 +9,8 @@ import { FileRow } from "../components/FileRow";
 import CameraScan from "../components/CameraScan";
 import { StatusCard } from "./SendView";
 import { MonitorState, emptyMonitor } from "../monitor";
+import ProcessLog from "../components/live/ProcessLog";
+import { useProcessSteps } from "../useProcessSteps";
 
 function errMsg(e: unknown): string {
   if (e instanceof Error) return e.message;
@@ -22,6 +24,7 @@ export default function ReceiveView({
   transfer: TransferModel;
   monitor?: MonitorState;
 }) {
+  const process = useProcessSteps();
   const [code, setCode] = useState("");
   const [outDir, setOutDir] = useState("");
   const [startError, setStartError] = useState<string | null>(null);
@@ -163,6 +166,7 @@ export default function ReceiveView({
       // nothing on screen but the backend still busy = a leftover transfer
       const leftover = transfer.phase === "idle";
       transfer.reset(); // a stale state from the last transfer must not look like an early event
+      process.clear();
       await startRecovering(
         () => Backend.StartReceive(normalized, outDir),
         () => Backend.CancelTransfer(),
@@ -237,6 +241,7 @@ export default function ReceiveView({
           onCancel={() => Backend.CancelTransfer()}
           doneContent={doneContent}
         />
+        {process.steps.length > 0 && <ProcessLog live={process.steps} />}
         {(transfer.phase === "done" ||
           transfer.phase === "error" ||
           transfer.phase === "cancelled") && (

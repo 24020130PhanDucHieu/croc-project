@@ -19,6 +19,8 @@ type Technique struct {
 	Pipeline bool `json:"pipeline"`
 	// Repack: unpack zip-based files and recompress with strong zstd before sending.
 	Repack bool `json:"repack,omitempty"`
+	// RefreshEvery overrides the controller default when > 0 (benchmark hook).
+	RefreshEvery int `json:"-"`
 }
 
 // DefaultTechnique is what croc-desktop used before techniques were selectable.
@@ -44,5 +46,8 @@ func (t Technique) controllerConfig() compress.Config {
 		cfg.ProbeBackoffMax = 1
 	}
 	cfg.Pipeline = t.Pipeline
+	if t.RefreshEvery > 0 {
+		cfg.RefreshEvery = t.RefreshEvery
+	}
 	return cfg
 }

@@ -15,6 +15,8 @@ import TechniquePicker from "../components/live/TechniquePicker";
 import ComparePanel from "../components/live/ComparePanel";
 import LiveDetails from "../components/live/LiveDetails";
 import { MonitorState, emptyMonitor } from "../monitor";
+import ProcessLog from "../components/live/ProcessLog";
+import { useProcessSteps } from "../useProcessSteps";
 import { deriveRates } from "../compression";
 import { etaSeconds, formatEta } from "../live";
 import type { Technique, TechniqueAdvice } from "../api";
@@ -52,6 +54,7 @@ export default function SendView({
     adviceLoader.current.cancel();
     setTech(t);
   };
+  const process = useProcessSteps();
   const [mode, setMode] = useState<"files" | "text">("files");
   const [paths, setPaths] = useState<string[]>([]);
   // waiting for the backend while the answer on screen is for other files
@@ -115,6 +118,7 @@ export default function SendView({
       // nothing on screen but the backend still busy = a leftover transfer
       const leftover = transfer.phase === "idle";
       transfer.reset(); // a stale state from the last transfer must not look like an early event
+      process.clear();
       const code = await startRecovering(
         () => (mode === "files" ? Backend.StartSendWith(paths, tech) : Backend.StartSendText(text)),
         () => Backend.CancelTransfer(),
@@ -256,6 +260,15 @@ export default function SendView({
           auto={auto}
           onAutoChange={setAuto}
           advice={advice}
+          analyzing={analyzing}
+        />
+      )}
+      {mode === "files" && (
+        <ProcessLog
+          analysis={advice?.steps}
+          live={process.steps}
+          decisions={monitor.side === "receive" ? undefined : monitor.decisions}
+          chunks={monitor.side === "receive" ? undefined : monitor.chunks}
           analyzing={analyzing}
         />
       )}

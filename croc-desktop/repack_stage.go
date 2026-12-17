@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"croc-desktop/repack"
 )
@@ -17,6 +18,11 @@ const crocPackExt = ".crocpack"
 // If Pack fails on any file (corrupt, encrypted, or over limit), the original
 // path is kept without returning an error.
 func stageRepack(paths []string) (staged []string, cleanup func(), err error) {
+	return stageRepackLogged(paths, nil)
+}
+
+// stageRepackLogged is stageRepack that narrates each file to log (may be nil).
+func stageRepackLogged(paths []string, log stepSink) (staged []string, cleanup func(), err error) {
 	staged = make([]string, len(paths))
 	copy(staged, paths)
 
@@ -69,10 +75,22 @@ func stageRepack(paths []string) (staged []string, cleanup func(), err error) {
 			dst = filepath.Join(sub, packName)
 		}
 
-		if _, packErr := repack.Pack(p, dst); packErr != nil {
+		t0 := time.Now()
+		inflated, packErr := repack.Pack(p, dst)
+		if packErr != nil {
 			// Fall back to sending the original file untouched.
 			_ = os.Remove(dst)
+			log.send("repack", "warn", "Không giải nén được: gửi file gốc", filepath.Base(p)+": "+packErr.Error())
 			continue
+		}
+		if ps, statErr := os.Stat(dst); statErr == nil {
+			log.send("repack", "ok", "Đã giải nén thành gói thô: "+filepath.Base(p),
+				"Các thành phần bên trong được gói không nén để các kỹ thuật nén của croc chọn cách nén khi truyền.",
+				stepRow{Label: "File gốc", Value: mbStr(st.Size())},
+				stepRow{Label: "Dữ liệu sau giải nén", Value: mbStr(inflated)},
+				stepRow{Label: "Gói tạm (.crocpack)", Value: mbStr(ps.Size())},
+				stepRow{Label: "Thời gian", Value: fmt.Sprintf("%.2f s", time.Since(t0).Seconds())},
+			)
 		}
 		usedNames[strings.ToLower(packName)] = true
 		staged[i] = dst
@@ -80,6 +98,7 @@ func stageRepack(paths []string) (staged []string, cleanup func(), err error) {
 	}
 
 	if !packedAny {
+		log.send("repack", "info", "Không có file nào được giải nén", "Gửi các file gốc.")
 		cleanup()
 	}
 	return staged, cleanup, nil
@@ -97,6 +116,11 @@ func restoreRepacked(dir string, files []string) []string {
 // whether replacing it is allowed. On any failure or declined overwrite, the
 // .crocpack file is kept intact and listed in failed.
 func restoreRepackedWithPolicy(dir string, files []string, canOverwrite func(dstPath string) bool) (restored map[string]string, failed []string) {
+	return restoreRepackedLogged(dir, files, canOverwrite, nil)
+}
+
+// restoreRepackedLogged is restoreRepackedWithPolicy that narrates each file to log (may be nil).
+func restoreRepackedLogged(dir string, files []string, canOverwrite func(dstPath string) bool, log stepSink) (restored map[string]string, failed []string) {
 	restored = make(map[string]string)
 	absRoot, rootErr := filepath.Abs(dir)
 
@@ -166,8 +190,11 @@ func restoreRepackedWithPolicy(dir string, files []string, canOverwrite func(dst
 		// Delete .crocpack only after the restored file is safely in place.
 		_ = os.Remove(packPath)
 		restored[f] = dstPath
+		log.send("restore", "ok", "Đã khôi phục file zip/Office: "+origName, "Gói .crocpack được ghép lại thành file gốc và đã xoá gói tạm.")
+	}
+	for _, f := range failed {
+		log.send("restore", "warn", "Chưa khôi phục được: "+filepath.Base(f), "File đích đã tồn tại, gói bị lỗi hoặc không được phép ghi đè. Gói .crocpack vẫn được giữ nguyên.")
 	}
 
 	return restored, failed
 }
-

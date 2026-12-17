@@ -645,6 +645,53 @@ export class monitorReport {
     }
 }
 
+export class processStep {
+    /**
+     * analyze | repack | restore
+     */
+    "phase": string;
+    "title": string;
+    "detail"?: string;
+
+    /**
+     * ok | warn | info (default info)
+     */
+    "level"?: string;
+    "rows"?: stepRow[];
+
+    /**
+     * unix ms; 0 for steps carried inside advice
+     */
+    "at": number;
+
+    /** Creates a new processStep instance. */
+    constructor($$source: Partial<processStep> = {}) {
+        if (!("phase" in $$source)) {
+            this["phase"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new processStep instance from a string or object.
+     */
+    static createFrom($$source: any = {}): processStep {
+        const $$createField4_0 = $$createType26;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("rows" in $$parsedSource) {
+            $$parsedSource["rows"] = $$createField4_0($$parsedSource["rows"]);
+        }
+        return new processStep($$parsedSource as Partial<processStep>);
+    }
+}
+
 export class protocolFacts {
     "chunkBytes": number;
     "positionBytes": number;
@@ -749,9 +796,9 @@ export class recordedBenchmarks {
      * Creates a new recordedBenchmarks instance from a string or object.
      */
     static createFrom($$source: any = {}): recordedBenchmarks {
-        const $$createField0_0 = $$createType26;
-        const $$createField1_0 = $$createType28;
-        const $$createField2_0 = $$createType30;
+        const $$createField0_0 = $$createType28;
+        const $$createField1_0 = $$createType30;
+        const $$createField2_0 = $$createType32;
         const $$createField3_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("final" in $$parsedSource) {
@@ -1051,7 +1098,7 @@ export class runRecord {
         const $$createField6_0 = $$createType2;
         const $$createField15_0 = $$createType5;
         const $$createField16_0 = $$createType24;
-        const $$createField17_0 = $$createType31;
+        const $$createField17_0 = $$createType33;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("technique" in $$parsedSource) {
             $$parsedSource["technique"] = $$createField6_0($$parsedSource["technique"]);
@@ -1112,6 +1159,32 @@ export class seriesPoint {
     }
 }
 
+export class stepRow {
+    "label": string;
+    "value": string;
+    "best"?: boolean;
+
+    /** Creates a new stepRow instance. */
+    constructor($$source: Partial<stepRow> = {}) {
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("value" in $$source)) {
+            this["value"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new stepRow instance from a string or object.
+     */
+    static createFrom($$source: any = {}): stepRow {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new stepRow($$parsedSource as Partial<stepRow>);
+    }
+}
+
 /**
  * techniqueAdvice is what the Send tab shows and applies.
  */
@@ -1142,6 +1215,11 @@ export class techniqueAdvice {
     "entropy": number;
     "repack": boolean;
     "repackSaving": number;
+
+    /**
+     * how the advice was reached, for the process log
+     */
+    "steps"?: processStep[];
 
     /** Creates a new techniqueAdvice instance. */
     constructor($$source: Partial<techniqueAdvice> = {}) {
@@ -1184,9 +1262,13 @@ export class techniqueAdvice {
      */
     static createFrom($$source: any = {}): techniqueAdvice {
         const $$createField0_0 = $$createType2;
+        const $$createField10_0 = $$createType35;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("tech" in $$parsedSource) {
             $$parsedSource["tech"] = $$createField0_0($$parsedSource["tech"]);
+        }
+        if ("steps" in $$parsedSource) {
+            $$parsedSource["steps"] = $$createField10_0($$parsedSource["steps"]);
         }
         return new techniqueAdvice($$parsedSource as Partial<techniqueAdvice>);
     }
@@ -1255,10 +1337,14 @@ const $$createType21 = $Create.Map($Create.Any, $Create.Any);
 const $$createType22 = chunkStats.createFrom;
 const $$createType23 = seriesPoint.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = recordedFinalRow.createFrom;
+const $$createType25 = stepRow.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = recordedLitRow.createFrom;
+const $$createType27 = recordedFinalRow.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = recordedRelayRow.createFrom;
+const $$createType29 = recordedLitRow.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = $Create.Map($Create.Any, $Create.Any);
+const $$createType31 = recordedRelayRow.createFrom;
+const $$createType32 = $Create.Array($$createType31);
+const $$createType33 = $Create.Map($Create.Any, $Create.Any);
+const $$createType34 = processStep.createFrom;
+const $$createType35 = $Create.Array($$createType34);

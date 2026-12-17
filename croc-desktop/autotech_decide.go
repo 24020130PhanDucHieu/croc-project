@@ -33,6 +33,7 @@ type techniqueAdvice struct {
 	Entropy      float64        `json:"entropy"`
 	Repack       bool           `json:"repack"`
 	RepackSaving float64        `json:"repackSaving"`
+	Steps        []processStep  `json:"steps,omitempty"` // how the advice was reached, for the process log
 }
 
 // cheapSet is the controller with S2 and the entropy skip but without the

@@ -206,9 +206,17 @@ func runOnce(v variant, src, wantHash string, mbps float64, basePort int, work s
 	relayAddr := "127.0.0.2:" + ports[0]
 	common := []string{"--relay", relayAddr, "--pass", "pass123", "--yes", "--overwrite"}
 
-	sendArgs := append(append(append([]string{}, common...), v.flags...), "send", "--no-local", "--code", code, src)
+	var vflags, venv []string // flags of the form env=K=V set environment variables instead
+	for _, f := range v.flags {
+		if strings.HasPrefix(f, "env=") {
+			venv = append(venv, strings.TrimPrefix(f, "env="))
+		} else {
+			vflags = append(vflags, f)
+		}
+	}
+	sendArgs := append(append(append([]string{}, common...), vflags...), "send", "--no-local", "--code", code, src)
 	send := exec.CommandContext(ctx, v.exe, sendArgs...)
-	send.Env = append(os.Environ(), "CROC_CONFIG_DIR="+filepath.Join(cfg, "s"))
+	send.Env = append(append(os.Environ(), venv...), "CROC_CONFIG_DIR="+filepath.Join(cfg, "s"))
 	recv := exec.CommandContext(ctx, v.exe, append(append([]string{}, common...), "--multicast", "239.255.255.251")...)
 	recv.Dir = recvDir
 	recv.Env = append(os.Environ(), "CROC_SECRET="+code, "CROC_CONFIG_DIR="+filepath.Join(cfg, "r"))

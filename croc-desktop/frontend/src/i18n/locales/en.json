@@ -565,5 +565,16 @@
   "topo.you": "This device",
   "relay.localDown": "The relay on this machine is not running, so there is nothing to connect to. Start it in the Relay tab, or use the public relay.",
   "relay.usePublic": "Use the public relay",
-  "relay.switched": "Switched to the public relay. Press the button again to continue."
+  "relay.switched": "Switched to the public relay. Press the button again to continue.",
+  "plog.title": "Process log",
+  "plog.count": "{n} items",
+  "plog.filter": "Filter log",
+  "plog.empty": "Choose files to see the analysis steps. While sending, compression decisions appear here.",
+  "plog.expand": "show details",
+  "plog.f.all": "All",
+  "plog.f.analyze": "Analysis",
+  "plog.f.repack": "Unpack",
+  "plog.f.codec": "Codec",
+  "plog.f.entropy": "Entropy",
+  "plog.f.chunk": "Per chunk"
 }

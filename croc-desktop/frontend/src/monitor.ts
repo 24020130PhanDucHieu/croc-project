@@ -180,8 +180,13 @@ export function formatDecision(d: Decision): string {
   switch (d.kind) {
     case "switch":
       return `[switch] #${d.chunk} ${d.from || "bắt đầu"} → ${d.to} · gửi thô ${((d.storedCost ?? 0) * 1e6).toFixed(3)} µs/B · ${formatCosts(d.costs)} · link ${rate(d.link)}`;
+    case "start":
+      return `[start] #${d.chunk} chưa có số đo link: chunk đầu dùng ${d.to}`;
     case "measure":
       return `[measure] #${d.chunk} đo lần đầu codec ${d.to}`;
+    case "measure-result":
+    case "refresh-result":
+      return `[${d.kind}] #${d.chunk} ${d.to}: tỉ lệ nén ${(d.ratio ?? 0).toFixed(2)} · tốc độ nén ${((d.speed ?? 0) / 1e6).toFixed(0)} MB/s · ${formatCosts(d.costs)}`;
     case "probe":
       return `[probe] #${d.chunk} thử codec ${d.to} khi đang gửi thô (chu kỳ ×${d.probeMult ?? 1})`;
     case "probe-result":

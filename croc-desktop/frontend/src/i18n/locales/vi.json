@@ -565,5 +565,16 @@
   "topo.you": "Máy này",
   "relay.localDown": "Relay nội bộ trên máy này chưa chạy nên không có ai để kết nối. Hãy bật relay ở tab Relay, hoặc dùng relay công cộng.",
   "relay.usePublic": "Dùng relay công cộng",
-  "relay.switched": "Đã chuyển sang relay công cộng. Bấm lại để tiếp tục."
+  "relay.switched": "Đã chuyển sang relay công cộng. Bấm lại để tiếp tục.",
+  "plog.title": "Nhật ký quy trình",
+  "plog.count": "{n} mục",
+  "plog.filter": "Lọc nhật ký",
+  "plog.empty": "Chọn file để xem các bước phân tích. Khi gửi, các quyết định nén sẽ hiện ở đây.",
+  "plog.expand": "xem chi tiết",
+  "plog.f.all": "Tất cả",
+  "plog.f.analyze": "Phân tích",
+  "plog.f.repack": "Giải nén",
+  "plog.f.codec": "Chọn codec",
+  "plog.f.entropy": "Entropy",
+  "plog.f.chunk": "Từng chunk"
 }

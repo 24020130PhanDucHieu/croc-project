@@ -62,15 +62,19 @@ func (a *App) analyze(paths []string, inject *injectedLink) techniqueAdvice {
 	if known && advice.LinkMBps > 0 {
 		advice.Reason += fmt.Sprintf(" (băng thông lấy từ: %s)", source)
 	}
+	steps := explainAnalysis(sample, link, known, limit, advice)
 
 	if name, gain, ok := historyPrefers(runs, baseName(paths[0]), sample.TotalBytes, relayKey(settings)); ok {
 		for _, p := range techniquePresetList() {
 			if p.Name == name && p.Tech != advice.Tech {
 				advice.Tech = p.Tech
 				advice.Reason += fmt.Sprintf(" Các lần gửi trước cùng loại file qua relay này cho thấy \"%s\" nhanh hơn ~%.0f%%: dùng theo kết quả thực tế.", name, gain*100)
+				steps = append(steps, processStep{Phase: "analyze", Level: "warn", Title: "Lịch sử ưu tiên hơn mô hình",
+					Detail: fmt.Sprintf("Các lần gửi trước cho thấy \"%s\" nhanh hơn ~%.0f%%: đổi sang bộ này.", name, gain*100)})
 				break
 			}
 		}
 	}
+	advice.Steps = steps
 	return advice
 }

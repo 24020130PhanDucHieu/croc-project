@@ -598,7 +598,21 @@ export type TransferStateName = "connecting" | "waiting" | "transferring" | "can
 
 // Subscribe to a backend event; returns an unsubscribe function.
 // v3 delivers a WailsEvent object; we unwrap .data for callers.
+// Design review only (?preview=1): a plain browser has no Wails runtime, so events
+// can be injected by hand with window.__crocEmit(name, data).
+const previewListeners = new Map<string, Set<(data: unknown) => void>>();
+if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("preview")) {
+  (window as unknown as { __crocEmit: (n: string, d: unknown) => void }).__crocEmit = (n, d) =>
+    previewListeners.get(n)?.forEach((cb) => cb(d));
+}
+
 export function onEvent<T>(name: string, callback: (data: T) => void): () => void {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("preview")) {
+    const set = previewListeners.get(name) ?? new Set();
+    previewListeners.set(name, set);
+    set.add(callback as (data: unknown) => void);
+    return () => set.delete(callback as (data: unknown) => void);
+  }
   try {
     return Events.On(name, (ev: { data?: T }) => callback(ev?.data as T));
   } catch {
@@ -675,6 +689,9 @@ export interface Decision {
   gain?: boolean;
   probeMult?: number;
   count?: number;
+  /** measure-result / refresh-result: wire/raw and compress speed (bytes/s) of the sample chunk */
+  ratio?: number;
+  speed?: number;
 }
 
 export interface CandidateState {
@@ -740,6 +757,23 @@ export interface TechniqueAdvice {
   entropy: number;
   repack?: boolean;
   repackSaving?: number;
+  steps?: ProcessStep[];
+}
+
+/** one step of the send/receive pipeline, shown in the process log */
+export interface ProcessStepRow {
+  label: string;
+  value: string;
+  best?: boolean;
+}
+
+export interface ProcessStep {
+  phase: "analyze" | "repack" | "restore";
+  title: string;
+  detail?: string;
+  level?: "ok" | "warn" | "info";
+  rows?: ProcessStepRow[];
+  at?: number;
 }
 
 const FULL_TECH: Technique = {
@@ -767,6 +801,19 @@ function previewAdvice(paths: string[]): TechniqueAdvice {
     linkSource: "chưa biết",
     sampleRatio: ratio,
     entropy,
+    steps: [
+      {
+        phase: "analyze",
+        title: "Lấy mẫu dữ liệu",
+        detail: "Bản xem trước: số liệu mô phỏng theo đuôi file.",
+        rows: [
+          { label: "Entropy", value: `${entropy.toFixed(2)} bit/byte` },
+          { label: "S2", value: `tỉ lệ ${Math.round(ratio * 100)}%` },
+        ],
+      },
+      { phase: "analyze", level: "warn", title: "Tốc độ link", detail: "Chưa biết (chưa có lần truyền trước qua relay này)." },
+      { phase: "analyze", level: "ok", title: "Kết quả: bộ kỹ thuật được chọn", detail: reason },
+    ],
   });
   if (paths.length === 0)
     return make("unknown", true, "Chưa chọn file: dùng cấu hình mặc định.", 1, 0);

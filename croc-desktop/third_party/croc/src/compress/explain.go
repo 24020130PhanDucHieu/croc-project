@@ -5,7 +5,7 @@ package compress
 type Decision struct {
 	Seq   int64  `json:"seq"`
 	Chunk int64  `json:"chunk"` // index of the chunk being chosen when it happened
-	Kind  string `json:"kind"`  // switch | measure | probe | probe-result | entropy | jump | refresh | link
+	Kind  string `json:"kind"`  // start | switch | measure | measure-result | probe | probe-result | entropy | jump | refresh | refresh-result | link
 	From  string `json:"from,omitempty"`
 	To    string `json:"to,omitempty"`
 	// Costs: estimated seconds per raw byte of every measured candidate at the
@@ -20,6 +20,8 @@ type Decision struct {
 	Gain       bool               `json:"gain,omitempty"`      // kind probe-result
 	ProbeMult  int                `json:"probeMult,omitempty"` // probe interval multiplier after the event
 	Count      int                `json:"count,omitempty"`     // merged chunks, kind entropy
+	Ratio      float64            `json:"ratio,omitempty"`     // measure-result / refresh-result: measured wire/raw of the sample chunk
+	Speed      float64            `json:"speed,omitempty"`     // measure-result / refresh-result: compress speed of the sample, raw bytes/s
 }
 
 // CandidateState is the controller's current estimate for one codec.

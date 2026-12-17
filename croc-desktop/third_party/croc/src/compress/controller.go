@@ -106,6 +106,7 @@ type Controller struct {
 	storedRun   int
 	compressRun int // chunks sent compressed since the last refresh
 	tick        int64
+	started     bool // the first (unmeasured) chunk was logged
 	// probeMult scales ProbeEvery: it doubles while probes show no gain (up to
 	// ProbeBackoffMax) and resets to 1 when compression pays. probing is set
 	// when the last Choose returned a probe and cleared by its Observe.
@@ -128,6 +129,7 @@ type Controller struct {
 	linkAtEvent float64        // link estimate when the last link event was recorded
 	linkEventAt int64          // chooseN at the last link event
 	measuring   map[Codec]bool // first measurement requested, result not observed yet
+	refreshing  map[Codec]bool // refresh requested, result not observed yet
 }
 
 // NewController returns a controller; zero Config fields use defaults.
@@ -207,7 +209,9 @@ func (c *Controller) Observe(o Observation) {
 	if st == nil || o.RawBytes <= 0 {
 		return
 	}
+	wasMeasuring, wasRefreshing := c.measuring[o.Codec], c.refreshing[o.Codec]
 	delete(c.measuring, o.Codec)
+	delete(c.refreshing, o.Codec)
 	c.tick++
 	st.lastTick = c.tick
 	if o.WireBytes > 0 {
@@ -215,7 +219,7 @@ func (c *Controller) Observe(o Observation) {
 		if st.hasRatio && math.Abs(sample-st.ratio) > c.cfg.RatioJump {
 			// The data changed character: trust the new sample and make every
 			// other codec's ratio unmeasured so Choose re-measures them next.
-			c.record(Decision{Kind: "jump", To: o.Codec.String(), OldRatio: st.ratio, NewRatio: sample})
+			c.record(Decision{Kind: "jump", To: o.Codec.String(), OldRatio: st.ratio, NewRatio: sample, Costs: c.costsLocked()})
 			st.ratio = sample
 			for k, other := range c.stat {
 				if k != o.Codec {
@@ -230,6 +234,19 @@ func (c *Controller) Observe(o Observation) {
 	if o.CompressDur > 0 {
 		st.speed = c.ewma(st.speed, float64(o.RawBytes)/o.CompressDur.Seconds(), st.hasSpeed)
 		st.hasSpeed = true
+	}
+	if (wasMeasuring || wasRefreshing) && o.WireBytes > 0 && o.CompressDur > 0 {
+		// Evidence for the log: what this one sample chunk actually measured.
+		kind := "measure-result"
+		if wasRefreshing {
+			kind = "refresh-result"
+		}
+		d := Decision{Kind: kind, To: o.Codec.String(), Ratio: float64(o.WireBytes) / float64(o.RawBytes),
+			Speed: float64(o.RawBytes) / o.CompressDur.Seconds(), Costs: c.costsLocked()}
+		if c.hasLink {
+			d.Link, d.StoredCost = c.link, 1/c.link
+		}
+		c.record(d)
 	}
 	if c.probing && o.Codec != CodecStored {
 		// The probe has been measured: back off if compression still does not
@@ -346,6 +363,10 @@ func (c *Controller) Choose() Codec {
 	defer c.mu.Unlock()
 	c.chooseN++
 	if !c.hasLink {
+		if !c.started {
+			c.started = true
+			c.record(Decision{Kind: "start", To: CodecS2.String()})
+		}
 		return CodecS2 // nothing measured yet: cheap and almost always a win
 	}
 	for _, k := range c.cfg.Candidates { // measure every candidate once
@@ -375,6 +396,10 @@ func (c *Controller) Choose() Codec {
 		if c.compressRun >= c.cfg.RefreshEvery {
 			c.compressRun = 0
 			if k, ok := c.oldest(best); ok {
+				if c.refreshing == nil {
+					c.refreshing = map[Codec]bool{}
+				}
+				c.refreshing[k] = true
 				c.decide("refresh", best, k)
 				return k
 			}

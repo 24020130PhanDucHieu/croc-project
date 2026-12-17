@@ -321,6 +321,10 @@ func formatDecision(d compress.Decision) string {
 		}
 		return fmt.Sprintf("[switch] #%d %s → %s · gửi thô %.3f µs/B · %s · link %s",
 			d.Chunk, from, d.To, d.StoredCost*1e6, costs(d.Costs), rate(d.Link))
+	case "start":
+		return fmt.Sprintf("[start] #%d chưa có số đo link: chunk đầu dùng %s", d.Chunk, d.To)
+	case "measure-result", "refresh-result":
+		return fmt.Sprintf("[%s] #%d %s: tỉ lệ nén %.2f · tốc độ nén %.0f MB/s · %s", d.Kind, d.Chunk, d.To, d.Ratio, d.Speed/1e6, costs(d.Costs))
 	case "measure":
 		return fmt.Sprintf("[measure] #%d đo lần đầu codec %s", d.Chunk, d.To)
 	case "probe":

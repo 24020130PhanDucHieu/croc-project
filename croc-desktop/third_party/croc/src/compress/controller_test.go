@@ -286,3 +286,101 @@ func TestRatioJumpMakesOtherCodecsUnmeasured(t *testing.T) {
 		t.Fatalf("after a ratio jump Choose returned %d, want another codec re-measured first", got)
 	}
 }
+
+func TestRefreshReMeasuresOldestCodecWhileCompressing(t *testing.T) {
+	c := primed(1e6, 0.3, 0.5, 0.6) // slow link, zstd is the cheapest
+	c.cfg.RefreshEvery = 8
+	var refreshed Codec
+	n := 0
+	for i := 0; i < 20 && n == 0; i++ {
+		k := c.Choose()
+		c.Observe(obs(k, 0.3, 300e6, 1e6))
+		for _, d := range c.events {
+			if d.Kind == "refresh" {
+				n++
+				if d.From != CodecZstd.String() {
+					t.Fatalf("refresh recorded From=%q, want the chosen codec zstd", d.From)
+				}
+				if d.To == CodecZstd.String() || d.To == CodecStored.String() {
+					t.Fatalf("refresh re-measured %q, want another candidate", d.To)
+				}
+				refreshed = k
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("got %d refresh events in 20 chunks with RefreshEvery=8, want 1", n)
+	}
+	if refreshed == CodecZstd || refreshed == CodecStored {
+		t.Fatalf("the refreshed chunk used %d, want a different codec than the chosen one", refreshed)
+	}
+}
+
+func TestRefreshPicksLeastRecentlyMeasured(t *testing.T) {
+	c := primed(1e6, 0.3, 0.5, 0.6) // measured order: zstd, S2, Huffman
+	c.cfg.RefreshEvery = 1
+	if got := c.Choose(); got != CodecS2 && got != CodecHuffman {
+		t.Fatalf("refresh chose %d, want a codec other than zstd", got)
+	}
+	// zstd was measured first, so among the others S2 is the oldest
+	c2 := primed(1e6, 0.3, 0.5, 0.6)
+	c2.cfg.RefreshEvery = 1
+	if got := c2.Choose(); got != CodecS2 {
+		t.Fatalf("refresh chose %d, want S2 (measured before Huffman)", got)
+	}
+}
+
+func TestFirstChunkLoggedAsStart(t *testing.T) {
+	c := NewController(DefaultConfig())
+	if got := c.Choose(); got != CodecS2 {
+		t.Fatalf("first chunk: got %d, want S2", got)
+	}
+	c.Choose() // still no link: must not log a second start
+	starts := 0
+	for _, d := range c.events {
+		if d.Kind == "start" {
+			starts++
+		}
+	}
+	if starts != 1 {
+		t.Fatalf("got %d start events, want 1", starts)
+	}
+}
+
+func TestMeasureAndRefreshResultsAreLogged(t *testing.T) {
+	c := NewController(DefaultConfig())
+	c.cfg.RefreshEvery = 2
+	if k := c.Choose(); k != CodecS2 {
+		t.Fatalf("first chunk %d, want S2", k)
+	}
+	c.Observe(obs(CodecS2, 0.5, 1500e6, 1e6))
+	for i := 0; i < 30; i++ {
+		k := c.Choose()
+		c.Observe(obs(k, 0.4, 500e6, 1e6))
+	}
+	counts := map[string]int{}
+	for _, d := range c.events {
+		counts[d.Kind]++
+		if d.Kind == "measure-result" || d.Kind == "refresh-result" {
+			if d.Ratio <= 0 || d.Speed <= 0 || d.To == "" {
+				t.Fatalf("%s lacks the sample numbers: %+v", d.Kind, d)
+			}
+		}
+	}
+	if counts["measure-result"] < 2 {
+		t.Fatalf("got %d measure-result events, want one per measured codec: %v", counts["measure-result"], counts)
+	}
+	if counts["refresh-result"] < 1 {
+		t.Fatalf("no refresh-result event: %v", counts)
+	}
+}
+
+func TestJumpEventCarriesCostTable(t *testing.T) {
+	c := primed(125e3, 0.34, 0.475, 0.6)
+	c.Observe(obs(CodecZstd, 1.0, 183e6, 125e3))
+	for _, d := range c.events {
+		if d.Kind == "jump" && len(d.Costs) == 0 {
+			t.Fatal("jump event has no cost table")
+		}
+	}
+}

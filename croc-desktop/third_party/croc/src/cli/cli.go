@@ -677,6 +677,18 @@ func send(c *cli.Context) (err error) {
 		ExtendedClipboard: c.Bool("extended-clipboard"),
 		Transport:         transport,
 	}
+	if os.Getenv("CROC_PIPELINE") == "1" { // benchmark hook; off by default
+		crocOptions.Technique = croc.DefaultTechnique()
+		crocOptions.Technique.Pipeline = true
+		crocOptions.TechniqueSet = true
+	}
+	if n, err := strconv.Atoi(os.Getenv("CROC_REFRESH_EVERY")); err == nil && n > 0 { // benchmark hook; default stays 64
+		if !crocOptions.TechniqueSet {
+			crocOptions.Technique = croc.DefaultTechnique()
+			crocOptions.TechniqueSet = true
+		}
+		crocOptions.Technique.RefreshEvery = n
+	}
 	if crocOptions.RelayAddress != models.DEFAULT_RELAY {
 		crocOptions.RelayAddress6 = ""
 	} else if crocOptions.RelayAddress6 != models.DEFAULT_RELAY6 {

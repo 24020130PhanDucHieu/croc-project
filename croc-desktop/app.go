@@ -146,7 +146,7 @@ func (a *App) StartSendWith(paths []string, tech croc.Technique) (string, error)
 	sendPaths := paths
 	var cleanup func()
 	if tech.Repack {
-		staged, stageCleanup, err := stageRepack(paths)
+		staged, stageCleanup, err := stageRepackLogged(paths, a.stepSink())
 		if err != nil {
 			return "", err
 		}
@@ -488,4 +488,9 @@ func (a *App) StopRelay() {
 
 func (a *App) GetRelayState() relayState {
 	return a.rm.state()
+}
+
+// stepSink publishes process-log steps to the frontend.
+func (a *App) stepSink() stepSink {
+	return func(s processStep) { a.tm.emitEvent(eventProcessStep, s) }
 }

@@ -456,7 +456,7 @@ func (t *transferManager) finish(err error) {
 				canOverwrite := func(string) bool {
 					return overwrite || forceResend
 				}
-				restored, restoreFailed = restoreRepackedWithPolicy(dir, relFiles, canOverwrite)
+				restored, restoreFailed = restoreRepackedLogged(dir, relFiles, canOverwrite, func(st processStep) { t.emitEvent(eventProcessStep, st) })
 			}
 			for i, f := range accept.Files {
 				rel := filepath.Join(f.Folder, f.Name)
