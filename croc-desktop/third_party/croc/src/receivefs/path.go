@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"runtime"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -42,6 +43,15 @@ var ErrPathCollision = errors.New("receive path collision")
 
 var foldCase = cases.Fold()
 
+// windowsHost enables Windows-specific name rules (forbidden characters are
+// replaced). backslashSeparator makes "\\" a path separator; elsewhere it is
+// an ordinary filename character and is replaced with "_". Variables so tests
+// can exercise both.
+var (
+	windowsHost        = runtime.GOOS == "windows"
+	backslashSeparator = runtime.GOOS == "windows"
+)
+
 // Normalize converts a portable relative path to NFC slash form. Root may be
 // represented by an empty string or dot only when allowRoot is true. Keep the
 // browser twin in web/src/protocol/metadata.ts aligned with these rules.
@@ -49,7 +59,11 @@ func Normalize(name string, allowRoot bool) (string, error) {
 	if !utf8.ValidString(name) {
 		return "", fmt.Errorf("%w: invalid UTF-8", ErrUnsafePath)
 	}
-	name = strings.ReplaceAll(name, "\\", "/")
+	if backslashSeparator {
+		name = strings.ReplaceAll(name, "\\", "/")
+	} else {
+		name = strings.ReplaceAll(name, "\\", "_")
+	}
 	if name == "" || name == "." {
 		if allowRoot {
 			return ".", nil
@@ -70,6 +84,14 @@ func Normalize(name string, allowRoot bool) (string, error) {
 			return "", fmt.Errorf("%w: parent traversal in %q", ErrUnsafePath, name)
 		}
 		component = norm.NFC.String(component)
+		if windowsHost {
+			component = strings.Map(func(r rune) rune {
+				if strings.ContainsRune(`?*|<>"`, r) {
+					return '_'
+				}
+				return r
+			}, component)
+		}
 		if err := validateComponent(component); err != nil {
 			return "", fmt.Errorf("%w in %q: %v", ErrUnsafePath, name, err)
 		}

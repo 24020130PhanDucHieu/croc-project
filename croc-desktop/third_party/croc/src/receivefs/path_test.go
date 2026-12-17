@@ -8,6 +8,7 @@ import (
 )
 
 func TestNormalizeRejectsUnsafePortablePaths(t *testing.T) {
+	withPlatform(t, true)
 	tests := []string{
 		"../escape", "safe/../escape", "/absolute", `C:\absolute`,
 		`\\server\share`, "control\x1bname", "line\nname", "NUL",
@@ -24,6 +25,7 @@ func TestNormalizeRejectsUnsafePortablePaths(t *testing.T) {
 }
 
 func TestNormalizeProducesPortableNFCPaths(t *testing.T) {
+	withPlatform(t, true)
 	got, err := Normalize("folder\\e\u0301.txt", false)
 	if err != nil {
 		t.Fatal(err)
@@ -130,4 +132,44 @@ func FuzzValidateEntries(f *testing.F) {
 	f.Fuzz(func(t *testing.T, first, second string) {
 		_, _ = ValidateEntries([]Entry{{Path: first, Kind: KindFile}, {Path: second, Kind: KindFile}})
 	})
+}
+
+func withPlatform(t *testing.T, windows bool) {
+	t.Helper()
+	oldW, oldB := windowsHost, backslashSeparator
+	windowsHost, backslashSeparator = windows, windows
+	t.Cleanup(func() { windowsHost, backslashSeparator = oldW, oldB })
+}
+
+func TestNormalizeWindowsForbiddenCharsReplaced(t *testing.T) {
+	withPlatform(t, true)
+	got, err := Normalize(`a?b*c|d<e>f"g.txt`, false)
+	if err != nil || got != "a_b_c_d_e_f_g.txt" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	got, err = Normalize(`dir\x?y.txt`, false)
+	if err != nil || got != "dir/x_y.txt" {
+		t.Fatalf("backslash on windows: got %q, %v", got, err)
+	}
+	for _, bad := range []string{`..\x`, `C:\x`, "CON", `\\server\share`} {
+		if _, err := Normalize(bad, false); err == nil {
+			t.Errorf("%q should be rejected on windows", bad)
+		}
+	}
+}
+
+func TestNormalizeNonWindowsKeepsNames(t *testing.T) {
+	withPlatform(t, false)
+	got, err := Normalize(`back\slash?.txt`, false)
+	if err != nil || got != `back_slash?.txt` {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	for _, bad := range []string{"../x", "/abs", "CON", "a\x1bb"} {
+		if _, err := Normalize(bad, false); err == nil {
+			t.Errorf("%q should be rejected", bad)
+		}
+	}
+	if _, err := Normalize(`..\x`, false); err != nil {
+		t.Errorf(`..\x is a plain valid Linux name: %v`, err)
+	}
 }

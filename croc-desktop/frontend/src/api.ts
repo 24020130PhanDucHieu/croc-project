@@ -443,6 +443,9 @@ export interface DonePayload {
   isText: boolean;
   text?: string;
   files?: ReceivedFile[];
+  /** files the user declined to overwrite (kept as they were) */
+  skippedFiles?: number;
+  skippedNames?: string[];
 }
 
 export interface HistoryFile {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampPage, fmtClock, fmtMicros, kindColor, pageCount, ratioPct, tagKey } from "./chunkLog";
+import { clampPage, resolvePage, fmtClock, fmtMicros, kindColor, pageCount, ratioPct, tagKey } from "./chunkLog";
 
 describe("paging helpers", () => {
   it("pageCount covers every row and never drops below one page", () => {
@@ -42,5 +42,19 @@ describe("terminal log formatting", () => {
     expect(tagKey("probe")).toBe("clog.tag.probe");
     expect(tagKey("")).toBe("");
     expect(tagKey("x")).toBe("");
+  });
+});
+
+describe("resolvePage", () => {
+  it("follows the last page when following", () => {
+    expect(resolvePage(0, 250, 100, true)).toBe(2);
+  });
+  it("clamps a page beyond the filtered result", () => {
+    expect(resolvePage(5, 30, 100, false)).toBe(0);
+    expect(resolvePage(2, 250, 100, false)).toBe(2);
+    expect(resolvePage(-3, 250, 100, false)).toBe(0);
+  });
+  it("is 0 when nothing matches", () => {
+    expect(resolvePage(4, 0, 100, true)).toBe(0);
   });
 });

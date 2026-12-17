@@ -17,6 +17,7 @@ var appIcon []byte
 
 func main() {
 	svc := NewApp()
+	var win *application.WebviewWindow
 
 	opts := application.Options{
 		Name:        "croc-desktop",
@@ -43,13 +44,22 @@ func main() {
 			BackgroundColour:          application.NewRGB(248, 250, 253),
 		},
 	}
+	if !isMobileGOOS() {
+		opts.SingleInstance = singleInstanceOptions(func() {
+			if win != nil {
+				win.Restore()
+				win.Show()
+				win.Focus()
+			}
+		})
+	}
 	modifyOptionsForPlatform(&opts)
 
 	app := application.New(opts)
 
 	// Phone-friendly min size so the responsive layout can be exercised by
 	// resizing the desktop window; mobile platforms ignore window geometry.
-	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "croc-desktop",
 		Width:            1024,
 		Height:           720,

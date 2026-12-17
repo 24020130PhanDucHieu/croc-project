@@ -1,6 +1,13 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/schollz/croc/v11/src/croc"
+)
 
 func TestNormalizeCodeInput(t *testing.T) {
 	cases := []struct {
@@ -73,6 +80,57 @@ func TestFriendlyTransferError(t *testing.T) {
 	for _, c := range cases {
 		if got := friendlyTransferError(c.in); got != c.want {
 			t.Errorf("friendlyTransferError(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestFriendlyTransferErrorVietnamese(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"EOF", "Bên kia đã ngắt kết nối giữa chừng. Hãy kiểm tra bên nhận còn mở và nhập đúng mã, rồi thử lại."},
+		{"room (secure channel) not ready, maybe peer disconnected", "Bên kia đã ngắt kết nối giữa chừng. Hãy kiểm tra bên nhận còn mở và nhập đúng mã, rồi thử lại."},
+		{"peer cancelled the transfer (sender)", "Bên gửi đã hủy truyền. File nhận dở đã được xóa."},
+		{"peer cancelled the transfer (receiver)", "Bên nhận đã hủy truyền."},
+		{"read tcp 1.2.3.4:5->6.7.8.9:9009: wsarecv: An existing connection was forcibly closed by the remote host.", "Relay từ chối kết nối, có thể sai mật khẩu relay. Kiểm tra mật khẩu relay trong Cài đặt."},
+		{"Couldn't connect: still connecting after 90 seconds — check", "Không tìm thấy phiên với mã này sau 90 giây. Kiểm tra mã và thử lại."},
+		{"relay-local-not-running: the relay at x is not running", "Relay trên máy này chưa chạy. Mở tab Relay để khởi động."},
+		{"a transfer is already in progress", "Đang có một lần truyền khác. Hãy chờ hoặc hủy lần trước."},
+		{"write: There is not enough space on the disk.", "Hết dung lượng ổ đĩa để nhận file. Giải phóng dung lượng rồi thử lại."},
+		{"write x: no space left on device", "Hết dung lượng ổ đĩa để nhận file. Giải phóng dung lượng rồi thử lại."},
+		{"mkdir D:\\x: The system cannot find the path specified.", "Không ghi được vào thư mục nhận. Hãy chọn thư mục khác hoặc kiểm tra quyền ghi."},
+		{"open a: Access is denied.", "Không ghi được vào thư mục nhận. Hãy chọn thư mục khác hoặc kiểm tra quyền ghi."},
+		{"open a: permission denied", "Không ghi được vào thư mục nhận. Hãy chọn thư mục khác hoặc kiểm tra quyền ghi."},
+		{"problem with decoding: x", "Dữ liệu từ bên kia không hợp lệ. Thường do hai máy khác phiên bản hoặc trùng mã. Cập nhật cả hai máy và dùng mã mới."},
+		{"flate: corrupt input before offset 5", "Dữ liệu từ bên kia không hợp lệ. Thường do hai máy khác phiên bản hoặc trùng mã. Cập nhật cả hai máy và dùng mã mới."},
+		{"timed out waiting for recipient", "Chờ người nhận quá lâu nên đã dừng. Hãy tạo mã mới và gửi lại."},
+	}
+	for _, c := range cases {
+		if got := friendlyTransferError(c.in); got != c.want {
+			t.Errorf("friendlyTransferError(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+	// a relay failure must stay a relay message, not a cancel
+	if got := friendlyTransferError("could not reconnect to any relay: x"); !strings.Contains(got, "relay") {
+		t.Errorf("relay failure lost: %q", got)
+	}
+}
+
+func TestFriendlyTransferErrorSentinels(t *testing.T) {
+	wrap := func(e error) error { return fmt.Errorf("transfer: %w", e) }
+	cases := []struct {
+		err      error
+		isSender bool
+		want     string
+	}{
+		{wrap(croc.ErrPeerCancelled), false, msgSenderCancelled},
+		{wrap(croc.ErrPeerCancelled), true, msgReceiverCancel},
+		{wrap(croc.ErrPeerDisconnected), true, msgPeerDisconnected},
+		{wrap(croc.ErrWaitTimeout), true, msgWaitTimeout},
+		{wrap(croc.ErrBadMessage), false, msgBadData},
+		{errors.New("password mismatch"), true, "The relay rejected the connection (password mismatch) — check the relay password in Settings"},
+	}
+	for _, c := range cases {
+		if got := friendlyTransferErrorFor(c.err, c.isSender); got != c.want {
+			t.Errorf("friendlyTransferErrorFor(%v, sender=%v) = %q, want %q", c.err, c.isSender, got, c.want)
 		}
 	}
 }

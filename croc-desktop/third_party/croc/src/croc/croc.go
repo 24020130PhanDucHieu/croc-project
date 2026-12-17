@@ -305,6 +305,10 @@ type Client struct {
 	mutex                    *sync.Mutex
 	receiveMutex             *sync.Mutex
 	receiveRootMu            sync.Mutex
+	peer                     peerWatch      // is the other side still delivering (receiver)
+	received                 receiveTracker // files this transfer created, and which finished
+	farewellOnce             sync.Once
+	peerJoined               atomic.Bool // a recipient (or sender) reached us: ends the wait timeout
 	receiveRoot              *receivefs.Root
 	fread                    *os.File
 	numfinished              int
@@ -669,6 +673,35 @@ type transferAttemptState struct {
 	control *comm.Comm
 	once    sync.Once
 	tailcat tailcatAttemptState
+	// done is closed when the attempt's control loop has ended
+	done chan struct{}
+	// traffic is set once anything real (not a relay keepalive) arrived in
+	// this attempt: an idle drop after real traffic may reconnect, a silent
+	// reconnect attempt may not
+	traffic atomic.Bool
+}
+
+// reportDisconnect reports a broken data link, but first gives the other
+// side's own explanation a moment to arrive on the control channel. A side
+// that cancels sends "transfer cancelled" and then closes its connections;
+// the relay can show the receiver the closed data link before that message,
+// and reporting at once would close the control channel on top of it, so the
+// cancel would be mistaken for a network drop and retried until a timeout.
+func (a *transferAttemptState) reportDisconnect(err error) {
+	grace := duration(&peerSignalGrace)
+	if grace <= 0 || a.done == nil {
+		a.report(err)
+		return
+	}
+	go func() {
+		timer := time.NewTimer(grace)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+			a.report(err)
+		case <-a.done:
+		}
+	}()
 }
 
 func (a *transferAttemptState) report(err error) {
@@ -932,6 +965,7 @@ func (c *Client) transferWithReconnect(connectAttempt func(attempt int) error) e
 	var lastErr error
 	var lastDisconnectErr error
 	for attempt := 0; attempt <= maxReconnectAttempts; attempt++ {
+		c.peer.attemptNo.Store(int32(attempt))
 		if attempt > 0 {
 			delay := reconnectBackoff(attempt)
 			log.Debugf("reconnect attempt %d after %s", attempt, delay)
@@ -948,7 +982,7 @@ func (c *Client) transferWithReconnect(connectAttempt func(attempt int) error) e
 		}
 		if err := connectAttempt(attempt); err != nil {
 			if attempt > 0 && lastDisconnectErr != nil {
-				return fmt.Errorf("%w (reconnect attempt %d failed: %v)", lastDisconnectErr, attempt, err)
+				return fmt.Errorf("%w (reconnect attempt %d failed: %w)", lastDisconnectErr, attempt, err)
 			}
 			lastErr = err
 		} else {
@@ -1805,7 +1839,8 @@ func isFatalSenderRouteError(err error) bool {
 		return false
 	}
 	errString := err.Error()
-	return strings.Contains(errString, "refusing files") ||
+	return errors.Is(err, ErrPeerCancelled) ||
+		strings.Contains(errString, "refusing files") ||
 		strings.Contains(errString, "bad password") ||
 		strings.Contains(errString, "message authentication failed")
 }
@@ -1853,12 +1888,14 @@ func (c *Client) reconnectRelayAttempt(handshake func(*comm.Comm) error) error {
 		return fmt.Errorf("missing relay control address")
 	}
 	var reconnectErrors []string
+	reachedRelay := false
 	for _, address := range candidates {
 		conn, banner, ipaddr, capability, err := tcp.ConnectToTCPServerControlContext(c.stop.ctx, address, c.Options.RelayPassword, room)
 		if err != nil {
 			reconnectErrors = append(reconnectErrors, fmt.Sprintf("%s: %v", address, err))
 			continue
 		}
+		reachedRelay = true
 		errc := make(chan error, 1)
 		go func() {
 			errc <- handshake(conn)
@@ -1884,6 +1921,11 @@ func (c *Client) reconnectRelayAttempt(handshake func(*comm.Comm) error) error {
 		}
 		c.ExternalIP = ipaddr
 		return nil
+	}
+	if reachedRelay {
+		// the relay answered but the other side never showed up in the new
+		// room: that is the peer being gone, not a relay failure
+		return fmt.Errorf("%w: it did not come back (%s)", ErrPeerDisconnected, strings.Join(reconnectErrors, "; "))
 	}
 	return fmt.Errorf("could not reconnect to any relay: %s", strings.Join(reconnectErrors, "; "))
 }
@@ -2020,13 +2062,20 @@ func (c *Client) Send(filesInfo []FileInfo, emptyFoldersToTransfer []FileInfo, t
 		c.markExternalIPReady()
 	}
 
+	waitExpired := c.startRecipientWait()
 	select {
 	case err = <-hashResult:
 		if err != nil {
 			return err
 		}
-		err = <-errchan
+		select {
+		case err = <-errchan:
+		case <-waitExpired:
+			return fmt.Errorf("%w (%s)", ErrWaitTimeout, duration(&waitForRecipientTimeout).Round(time.Second))
+		}
 	case err = <-errchan:
+	case <-waitExpired:
+		return fmt.Errorf("%w (%s)", ErrWaitTimeout, duration(&waitForRecipientTimeout).Round(time.Second))
 	}
 	if err == nil {
 		return // no error
@@ -2364,8 +2413,11 @@ func (c *Client) Receive() (err error) {
 			output, colorEnabled := termui.Output(os.Stderr)
 			fmt.Fprint(output, formatNoTransferSummary(c.FilesToTransfer, c.numberOfUnchangedFiles, colorEnabled))
 		}
-	} else if !isTransferDisconnectError(err) {
-		c.SendError()
+	} else {
+		if !isTransferDisconnectError(err) {
+			c.SendError()
+		}
+		c.discardUnfinishedFiles()
 	}
 	return
 }
@@ -2379,7 +2431,10 @@ func (c *Client) transfer() (err error) {
 		errc:    make(chan error, 1),
 		control: c.connection(0),
 		tailcat: tailcatAttemptState{setupDone: make(chan struct{})},
+		done:    make(chan struct{}),
 	}
+	defer close(attempt.done)
+	go c.watchPeerIdle(attempt)
 	defer attempt.closeTailcatPending()
 	defer attempt.cancelTailcatSetup()
 
@@ -2432,7 +2487,11 @@ func (c *Client) transfer() (err error) {
 			log.Trace("got ping")
 			continue
 		}
+		c.touchPeer(attempt)
+		c.peer.busy.Add(1)
 		done, err = c.processMessage(data, attempt)
+		c.peer.busy.Add(-1)
+		c.touchPeer(attempt)
 		if err != nil {
 			log.Debugf("failed to process transfer frame (%d bytes)", len(data))
 			log.Debugf("got error processing: %v", c.redactError(err))
@@ -3103,7 +3162,7 @@ func (c *Client) processExternalIP(m message.Message) (done bool, err error) {
 func (c *Client) processMessage(payload []byte, attempt *transferAttemptState) (done bool, err error) {
 	m, err := message.Decode(c.Key, payload)
 	if err != nil {
-		err = fmt.Errorf("problem with decoding: %w", err)
+		err = badMessageError{err: err}
 		log.Debug(err)
 		return
 	}
@@ -3114,6 +3173,7 @@ func (c *Client) processMessage(payload []byte, attempt *transferAttemptState) (
 		done = true
 		return
 	}
+	c.peerJoined.Store(true)
 	c.mon.stage(stageForMessage(m.Type), "")
 
 	switch m.Type {
@@ -3148,7 +3208,7 @@ func (c *Client) processMessage(payload []byte, attempt *transferAttemptState) (
 		log.Trace("Peer initiates interruption of my loops and goroutines")
 		c.stop.Cancel()
 		fmt.Print("\r")
-		err = fmt.Errorf("peer error: %s", m.Message)
+		err = newPeerError(m.Message, !c.Options.IsSender)
 		return true, err
 	case message.TypeFileInfo:
 		done, err = c.processMessageFileInfo(m)
@@ -3368,6 +3428,7 @@ func (c *Client) recipientInitializeFile() (err error) {
 			log.Error(errChmod)
 		}
 		truncate = true
+		c.received.markCreated(pathToFile)
 	}
 	if truncate {
 		err := c.CurrentFile.Truncate(c.FilesToTransfer[c.FilesToTransferCurrentNum].Size)
@@ -3816,7 +3877,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 			}
 			if c.ctxErr() == nil {
 				if c.activeTransferStarted() {
-					attempt.report(transferDisconnectError{err: err})
+					attempt.reportDisconnect(transferDisconnectError{err: err})
 				} else if c.selectedDataTransport.Load() == selectedTransportTailcat {
 					attempt.report(c.tailcatError("data connection", err, ""))
 				}
@@ -3828,6 +3889,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 			log.Trace("got ping")
 			continue
 		}
+		c.touchPeer(attempt)
 
 		if c.dataAEAD == nil {
 			attempt.report(fmt.Errorf("data cipher is not initialized"))
@@ -3928,6 +3990,8 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 		c.addProgress(int64(len(data[8:])))
 		if finished {
 			log.Debug("finished receiving!")
+			done := c.FilesToTransfer[c.FilesToTransferCurrentNum]
+			c.received.markFinished(path.Join(done.FolderRemote, done.Name))
 			if err = receiveFile.Close(); err != nil {
 				log.Debugf("error closing %s: %v", receiveFile.Name(), err)
 			} else {
@@ -3948,7 +4012,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 					attempt.report(openErr)
 					return
 				}
-				b, readErr := io.ReadAll(file)
+				b, readErr := readAllLimited(file, maxReceivedText)
 				closeErr := file.Close()
 				if readErr != nil {
 					attempt.report(readErr)
@@ -3970,7 +4034,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 			})
 			if err != nil {
 				if c.ctxErr() == nil {
-					attempt.report(transferDisconnectError{err: err})
+					attempt.reportDisconnect(transferDisconnectError{err: err})
 				}
 				return
 			}
@@ -4070,7 +4134,7 @@ func (c *Client) sendData(i int, dataConn *comm.Comm, fread *os.File, queue *req
 			sendStart := compress.Tick()
 			if err = dataConn.Send(dataToSend); err != nil {
 				if c.ctxErr() == nil {
-					attempt.report(transferDisconnectError{err: err})
+					attempt.reportDisconnect(transferDisconnectError{err: err})
 				}
 				return
 			}

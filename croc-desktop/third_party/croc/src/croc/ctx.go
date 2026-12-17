@@ -4,12 +4,23 @@ package croc
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	log "github.com/schollz/croc/v11/src/logger"
 	"github.com/schollz/croc/v11/src/message"
 	"github.com/schollz/croc/v11/src/tcp"
 	"github.com/schollz/croc/v11/src/utils"
+)
+
+const (
+	// cancelFlushDelay is how long a cancelling side waits, after sending its
+	// "transfer cancelled" message, before it closes its connections: closing a
+	// socket that still holds unread data makes the OS reset the connection,
+	// and a reset throws away what was just written before the relay forwarded it.
+	cancelFlushDelay = 120 * time.Millisecond
+	// cancelSendBudget caps how long a blocked farewell may delay a cancel.
+	cancelSendBudget = 250 * time.Millisecond
 )
 
 // stop manages graceful shutdown
@@ -120,13 +131,64 @@ func (s *stop) Cancel() {
 	})
 }
 
+var farewellDisabled atomic.Bool
+
+// SetFarewellDisabled is a test hook: while set, a side that cancels does not
+// tell the other side (it only closes its connections), which is how a peer
+// that vanished without a word is simulated. Returns a function that restores
+// the previous setting.
+func SetFarewellDisabled(disabled bool) (restore func()) {
+	old := farewellDisabled.Swap(disabled)
+	return func() { farewellDisabled.Store(old) }
+}
+
+// Cancel stops the transfer. When the other side is connected it is first told,
+// explicitly, that this side cancelled; the connections are closed only after
+// that, so the other side ends with a clear "cancelled" instead of seeing a
+// dropped link and waiting for a peer that is not coming back.
+func (c *Client) Cancel() {
+	c.farewellOnce.Do(c.sendFarewell)
+	c.stop.Cancel()
+}
+
+func (c *Client) sendFarewell() {
+	if farewellDisabled.Load() || c.stop == nil || c.stop.ctx.Err() != nil || c.lifecycleSnapshot().Successful {
+		return
+	}
+	control := c.connection(0)
+	if c.Key == nil || control == nil {
+		return
+	}
+	sent := make(chan struct{})
+	go func() {
+		message.Send(control, c.Key, message.Message{Type: message.TypeError, Message: peerMsgCancelled})
+		close(sent)
+	}()
+	timer := time.NewTimer(cancelSendBudget)
+	defer timer.Stop()
+	select {
+	case <-sent:
+		time.Sleep(cancelFlushDelay)
+	case <-timer.C:
+	}
+}
+
 // SendError tells the peer to interrupt their loops and goroutines
 func (c *Client) SendError() {
 	control := c.connection(0)
 	if c.Key != nil && control != nil {
+		text := peerMsgRefused
+		if c.stop != nil && c.stop.ctx.Err() != nil {
+			if farewellDisabled.Load() {
+				return
+			}
+			// we are the one stopping (user cancel): say so, so the other side
+			// ends with a clear "cancelled" instead of waiting for us
+			text = peerMsgCancelled
+		}
 		message.Send(control, c.Key, message.Message{
 			Type:    message.TypeError,
-			Message: "refusing files",
+			Message: text,
 		})
 		time.Sleep(time.Millisecond)
 	}

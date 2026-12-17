@@ -210,6 +210,9 @@ export default function ReceiveView({
         ) : (
           <div>
             <p className="status status-ok">{t("status.complete")}</p>
+            {(transfer.result?.skippedFiles ?? 0) > 0 && (
+              <p className="hint warn-text">{t("receive.skipped", { n: transfer.result!.skippedFiles! })}</p>
+            )}
             <p className="hint break-all">{t("receive.savedTo", { dir: outDir })}</p>
             {outDir && (
               <div className="btn-row">

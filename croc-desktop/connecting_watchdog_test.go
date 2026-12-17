@@ -26,7 +26,7 @@ func TestConnectingWatchdogEndsStuckReceive(t *testing.T) {
 	}
 	select {
 	case e := <-l.errs:
-		if !strings.Contains(e, "still connecting") {
+		if !strings.Contains(e, "Không tìm thấy phiên với mã này") {
 			t.Fatalf("error = %q, want the connecting-timeout text", e)
 		}
 	case <-time.After(15 * time.Second):

@@ -9,6 +9,7 @@ import {
   fmtClock,
   kindColor,
   pageCount,
+  resolvePage,
 } from "../../chunkLog";
 import { useT } from "../../i18n";
 import LogPager from "./LogPager";
@@ -39,14 +40,18 @@ export default function DecisionTerminal({ active }: { active: boolean }) {
     return () => window.clearTimeout(id);
   }, [input]);
 
+  const reqRef = useRef(0);
   const load = useCallback(async () => {
+    const req = ++reqRef.current;
     try {
-      let res = await fetchTerminalPage(pageRef.current * TERMINAL_PAGE_SIZE, TERMINAL_PAGE_SIZE, kind, query);
-      const pages = pageCount(res.filtered, TERMINAL_PAGE_SIZE);
-      if (follow && pageRef.current !== pages - 1) {
-        pageRef.current = pages - 1;
-        setPage(pages - 1);
-        res = await fetchTerminalPage((pages - 1) * TERMINAL_PAGE_SIZE, TERMINAL_PAGE_SIZE, kind, query);
+      let res = await fetchTerminalPage(clampPage(pageRef.current, 1e9) * TERMINAL_PAGE_SIZE, TERMINAL_PAGE_SIZE, kind, query);
+      if (req !== reqRef.current) return; // a newer request superseded this one
+      const target = resolvePage(pageRef.current, res.filtered, TERMINAL_PAGE_SIZE, follow);
+      if (target !== pageRef.current) {
+        pageRef.current = target;
+        setPage(target);
+        res = await fetchTerminalPage(target * TERMINAL_PAGE_SIZE, TERMINAL_PAGE_SIZE, kind, query);
+        if (req !== reqRef.current) return;
       }
       setData(res);
     } catch {
@@ -136,7 +141,7 @@ export default function DecisionTerminal({ active }: { active: boolean }) {
       <p className="hint term-count">{t("term.showing", { from, to, total: data.filtered })}</p>
       {data.truncated && <p className="warn-text">{t("clog.truncated", { n: data.total, d: data.dropped })}</p>}
       <div className="term-box" ref={box} role="log" aria-live="off" tabIndex={0}>
-        {data.lines.length === 0 && <div className="term-empty">{t("term.none")}</div>}
+        {data.lines.length === 0 && <div className="term-empty">{t("clog.noMatch")}</div>}
         {data.lines.map((l) => (
           <div key={l.seq} className="term-line">
             <span className="term-time">{fmtClock(l.atMs)}</span>

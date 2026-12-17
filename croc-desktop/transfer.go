@@ -59,6 +59,12 @@ type donePayload struct {
 	IsText bool           `json:"isText"`
 	Text   string         `json:"text,omitempty"`
 	Files  []receivedFile `json:"files,omitempty"`
+	// SkippedFiles counts the files of the offer that were NOT received
+	// because the user refused to overwrite/resume a same-named file; the
+	// transfer still completes, and those files are absent from Files.
+	// SkippedNames lists them (paths relative to the receive folder).
+	SkippedFiles int      `json:"skippedFiles,omitempty"`
+	SkippedNames []string `json:"skippedNames,omitempty"`
 }
 
 // transferManager runs at most one croc transfer at a time and bridges the
@@ -77,6 +83,9 @@ type transferManager struct {
 	// watchdog ends a transfer stuck connecting; timedOut tells finish() so
 	watchdog *time.Timer
 	timedOut bool
+	// endErr is the raw error the latest transfer ended with, so callers and
+	// tests can use errors.Is on the typed croc sentinels
+	endErr error
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -389,6 +398,7 @@ func (t *transferManager) reset() {
 func (t *transferManager) finish(err error) {
 	runRep := t.stopMonitor() // final snapshot before the done/error events
 	t.mu.Lock()
+	client := t.client
 	accept := t.lastAccept
 	text := t.receivedText
 	dir := t.receiveDir
@@ -399,6 +409,7 @@ func (t *transferManager) finish(err error) {
 	declined := t.declined
 	timedOut := t.timedOut
 	t.timedOut = false
+	t.endErr = err
 	isSender := t.isSender
 	sendFiles := t.sendFiles
 	sendTotalFiles := t.sendTotalFiles
@@ -427,7 +438,11 @@ func (t *transferManager) finish(err error) {
 		status = "cancelled"
 	case timedOut && err != nil:
 		status = "error"
-		errMsg = fmt.Sprintf("Couldn't connect: still connecting after %d seconds — check the relay address, the code and your network, then try again", int(connectingBudget.Seconds()))
+		if isSender {
+			errMsg = fmt.Sprintf("Không kết nối được relay sau %d giây. Kiểm tra địa chỉ relay và kết nối mạng rồi thử lại.", int(connectingBudget.Seconds()))
+		} else {
+			errMsg = msgWrongCode90s
+		}
 	case errors.Is(err, context.Canceled):
 		status = "cancelled"
 	case err != nil:
@@ -436,7 +451,7 @@ func (t *transferManager) finish(err error) {
 		if isSender && strings.Contains(errMsg, "refusing files") {
 			errMsg = "The recipient declined the transfer"
 		} else {
-			errMsg = friendlyTransferError(errMsg)
+			errMsg = friendlyTransferErrorFor(err, isSender)
 		}
 	default:
 		// Croc validates and reads text inside its receive root, then removes
@@ -447,6 +462,30 @@ func (t *transferManager) finish(err error) {
 		}
 		// include the received files so the UI can display them; text transfers
 		// show the message inline instead
+		if !payload.IsText && accept != nil && client != nil && !isSender {
+			// files the user refused to overwrite were not written: report them
+			// as skipped instead of listing them as received
+			if skipped := client.SkippedFiles(); len(skipped) > 0 {
+				gone := make(map[string]bool, len(skipped))
+				for _, s := range skipped {
+					gone[filepath.ToSlash(filepath.Clean(s))] = true
+				}
+				kept := accept.Files[:0:0]
+				for _, f := range accept.Files {
+					rel := filepath.ToSlash(filepath.Clean(filepath.Join(f.Folder, f.Name)))
+					if gone[rel] {
+						payload.SkippedNames = append(payload.SkippedNames, filepath.FromSlash(rel))
+						continue
+					}
+					kept = append(kept, f)
+				}
+				payload.SkippedFiles = len(payload.SkippedNames)
+				accept.Files = kept
+				if t.logger != nil {
+					t.logger.log(levelInfo, "transfer", "skipped %d file(s) that already exist: %s", payload.SkippedFiles, strings.Join(payload.SkippedNames, ", "))
+				}
+			}
+		}
 		if !payload.IsText && accept != nil {
 			var restored map[string]string
 			var restoreFailed []string
@@ -487,6 +526,12 @@ func (t *transferManager) finish(err error) {
 				status = "error"
 				errMsg = fmt.Sprintf("Không khôi phục được file đã nén lại (%s — file đích đã tồn tại hoặc gói lỗi); file .crocpack vẫn được giữ nguyên.", strings.Join(restoreFailed, ", "))
 			}
+		}
+	}
+
+	if client != nil && t.logger != nil {
+		if gone := client.DiscardedPartialFiles(); len(gone) > 0 {
+			t.logger.log(levelWarn, "transfer", "removed %d unfinished file(s) left by this transfer: %s", len(gone), strings.Join(gone, ", "))
 		}
 	}
 
@@ -569,6 +614,9 @@ func connectionDropped(msg string) bool {
 // friendlyTransferError rewrites known croc error strings into actionable
 // messages; unknown errors pass through unchanged.
 func friendlyTransferError(msg string) string {
+	if m := friendlyLocalError(msg); m != "" {
+		return m
+	}
 	switch {
 	case strings.Contains(msg, "unsupported PAKE protocol version"):
 		return "The other device uses an incompatible croc version — update both devices to croc v11 or newer"
@@ -653,13 +701,15 @@ func (t *transferManager) cancelTransfer() {
 	cancel := t.cancel
 	client := t.client
 	t.mu.Unlock()
-	if cancel != nil {
-		cancel()
-	}
-	// force-close connections so goroutines parked in network reads (e.g.
-	// waiting on a relay that doesn't ping) unwind immediately
+	// client.Cancel first: it tells the other side "cancelled" before any
+	// connection is closed; cancelling the context first would close them
+	// under the message. It also force-closes connections so goroutines parked
+	// in network reads (e.g. waiting on a relay that doesn't ping) unwind.
 	if client != nil {
 		client.Cancel()
+	}
+	if cancel != nil {
+		cancel()
 	}
 }
 
@@ -852,4 +902,12 @@ func humanBytes(n int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
+// lastEndError returns the error the latest transfer ended with (nil when it
+// completed or was cancelled locally).
+func (t *transferManager) lastEndError() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.endErr
 }

@@ -11,6 +11,7 @@ import {
   fmtMicros,
   pageCount,
   ratioPct,
+  resolvePage,
   tagKey,
 } from "../../chunkLog";
 import { Decision } from "../../api";
@@ -109,18 +110,22 @@ export default function ChunkLogTable({ active }: { active: boolean }) {
   const pageRef = useRef(page);
   pageRef.current = page;
 
+  const reqRef = useRef(0);
   const load = useCallback(async () => {
+    const req = ++reqRef.current;
     try {
-      let res = await fetchChunkPage(pageRef.current * CHUNK_PAGE_SIZE, CHUNK_PAGE_SIZE, codec);
-      const pages = pageCount(res.filtered, CHUNK_PAGE_SIZE);
-      if (follow && pageRef.current !== pages - 1) {
-        pageRef.current = pages - 1;
-        setPage(pages - 1);
-        res = await fetchChunkPage((pages - 1) * CHUNK_PAGE_SIZE, CHUNK_PAGE_SIZE, codec);
+      let res = await fetchChunkPage(clampPage(pageRef.current, 1e9) * CHUNK_PAGE_SIZE, CHUNK_PAGE_SIZE, codec);
+      if (req !== reqRef.current) return; // a newer request superseded this one
+      const target = resolvePage(pageRef.current, res.filtered, CHUNK_PAGE_SIZE, follow);
+      if (target !== pageRef.current) {
+        pageRef.current = target;
+        setPage(target);
+        res = await fetchChunkPage(target * CHUNK_PAGE_SIZE, CHUNK_PAGE_SIZE, codec);
+        if (req !== reqRef.current) return;
       }
       setData(res);
     } catch (e) {
-      setNote(String((e as Error)?.message ?? e));
+      if (req === reqRef.current) setNote(String((e as Error)?.message ?? e));
     }
   }, [codec, follow]);
 
@@ -191,6 +196,7 @@ export default function ChunkLogTable({ active }: { active: boolean }) {
           <span className="ctab-ent ctab-hide-s">{t("clog.col.entropy")}</span>
           <span className="ctab-tag" />
         </div>
+        {data.rows.length === 0 && <p className="hint">{t("clog.noMatch")}</p>}
         <ul className="ctab-list">
           {data.rows.map((c) => (
             <ChunkLine key={c.seq} c={c as ChunkRow} open={openSeq === c.seq} onToggle={() => setOpenSeq(openSeq === c.seq ? null : c.seq)} />

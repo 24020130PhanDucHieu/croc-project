@@ -100,6 +100,13 @@ export function clampPage(page: number, pages: number): number {
   return Math.min(Math.max(0, Math.trunc(page)), Math.max(0, pages - 1));
 }
 
+/** The page to show once a result's filtered count is known: the last page
+ *  while following, otherwise the requested page clamped into range. */
+export function resolvePage(page: number, filtered: number, size: number, follow: boolean): number {
+  const pages = pageCount(filtered, size);
+  return follow ? pages - 1 : clampPage(page, pages);
+}
+
 // Preview/e2e hook: lets the browser-only preview serve pages without a backend.
 type Mock = {
   chunkPage?: (offset: number, limit: number, codec: string) => ChunkLogPageResult;
