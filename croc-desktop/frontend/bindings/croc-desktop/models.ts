@@ -364,6 +364,14 @@ export class Settings {
      */
     "technique"?: croc$0.Technique | null;
 
+    /**
+     * CompressEngine picks the compression engine for real transfers: "" or
+     * "desktop" (the app's own adaptive compression), "adapt-v1", "adapt-v2" or
+     * "adapt-v2-bundle" (Croc-Adapt, the last also bundling folders of many small
+     * files). Croc-Adapt is used only when both peers choose it.
+     */
+    "compressEngine"?: string;
+
     /** Creates a new Settings instance. */
     constructor($$source: Partial<Settings> = {}) {
         if (!("relayAddress" in $$source)) {

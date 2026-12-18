@@ -220,6 +220,7 @@ func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *c
 	a.settingsMu.Lock()
 	opts := buildCrocOptions(a.settings, true)
 	ctx = withProxySettings(ctx, a.settings)
+	bundle := engineBundles(a.settings.CompressEngine) && !a.settings.NoCompress
 	a.settingsMu.Unlock()
 	a.applyMonitorOptions(&opts)
 	if tech != nil {
@@ -228,7 +229,40 @@ func (a *App) startSend(paths []string, sendText string, cleanup func(), tech *c
 	opts.SharedSecret = utils.GetRandomName()
 	opts.SendingText = sendText != ""
 
-	filesInfo, emptyFolders, totalFolders, err := croc.GetFilesInfoWithExactExclusionsContext(ctx, paths, opts.ZipFolder, false, opts.Exclude, nil)
+	var filesInfo []croc.FileInfo
+	var emptyFolders []croc.FileInfo
+	var totalFolders int
+	if bundle && sendText == "" {
+		// The bundle archive is written to the working directory: use a temp
+		// directory of our own and remove it when the send ends.
+		tmp, terr := os.MkdirTemp("", "croc-desktop-bundle-")
+		if terr != nil {
+			a.tm.reset()
+			return "", terr
+		}
+		prev := cleanup
+		cleanup = func() {
+			if prev != nil {
+				prev()
+			}
+			os.RemoveAll(tmp)
+		}
+		abs := make([]string, len(paths))
+		for i, p := range paths {
+			if abs[i], err = filepath.Abs(p); err != nil {
+				break
+			}
+		}
+		if err == nil {
+			err = inDir(tmp, func() error {
+				var e error
+				filesInfo, emptyFolders, totalFolders, e = croc.GetFilesInfoWithExactExclusionsContext(croc.WithBundle(ctx), abs, opts.ZipFolder, false, opts.Exclude, nil)
+				return e
+			})
+		}
+	} else {
+		filesInfo, emptyFolders, totalFolders, err = croc.GetFilesInfoWithExactExclusionsContext(ctx, paths, opts.ZipFolder, false, opts.Exclude, nil)
+	}
 	if err != nil {
 		a.tm.reset()
 		a.logError("transfer", "send failed to start: %s", err)

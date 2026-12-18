@@ -616,6 +616,8 @@ export interface Settings {
   onlyLocal: boolean;
   disableLocal: boolean;
   noCompress: boolean;
+  /** "", "desktop", "adapt-v1", "adapt-v2" or "adapt-v2-bundle" */
+  compressEngine?: string;
   overwrite: boolean;
   forceResend: boolean;
   downloadDir: string;
