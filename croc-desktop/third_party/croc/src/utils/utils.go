@@ -1016,7 +1016,7 @@ func UnzipDirectoryContext(ctx context.Context, destination string, source strin
 	if err != nil {
 		return fmt.Errorf("failed to inspect zip file: %w", err)
 	}
-	return unzipDirectoryFromReaderWithLimit(ctx, destination, nil, archiveFile, archiveInfo.Size(), archiveInfo.Size())
+	return unzipDirectoryFromReaderWithLimit(ctx, destination, nil, archiveFile, archiveInfo.Size(), archiveInfo.Size(), false)
 }
 
 // UnzipDirectoryWithLimit extracts source into destination while allowing at
@@ -1041,7 +1041,7 @@ func UnzipDirectoryWithLimitContext(ctx context.Context, destination string, sou
 	if err != nil {
 		return fmt.Errorf("failed to inspect zip file: %w", err)
 	}
-	return unzipDirectoryFromReaderWithLimit(ctx, destination, nil, archiveFile, archiveInfo.Size(), maxExtractedBytes)
+	return unzipDirectoryFromReaderWithLimit(ctx, destination, nil, archiveFile, archiveInfo.Size(), maxExtractedBytes, false)
 }
 
 // UnzipDirectoryFromFileAtRootWithLimit extracts through the caller's already
@@ -1064,7 +1064,54 @@ func UnzipDirectoryFromFileAtRootWithLimitContext(ctx context.Context, root *rec
 	if err != nil {
 		return fmt.Errorf("failed to inspect zip file: %w", err)
 	}
-	return unzipDirectoryFromReaderWithLimit(ctx, "", root, source, archiveInfo.Size(), maxExtractedBytes)
+	return unzipDirectoryFromReaderWithLimit(ctx, "", root, source, archiveInfo.Size(), maxExtractedBytes, false)
+}
+
+// UnzipReceivedArchiveContext extracts a received archive below root. With
+// overwrite set, existing files that differ are replaced without prompting.
+func UnzipReceivedArchiveContext(ctx context.Context, root *receivefs.Root, source *os.File, maxExtractedBytes int64, overwrite bool) error {
+	if root == nil {
+		return errors.New("zip receive root is required")
+	}
+	archiveInfo, err := source.Stat()
+	if err != nil {
+		return fmt.Errorf("failed to inspect zip file: %w", err)
+	}
+	return unzipDirectoryFromReaderWithLimit(ctx, "", root, source, archiveInfo.Size(), maxExtractedBytes, overwrite)
+}
+
+// sameAsZipEntry reports whether the existing file already holds the entry's
+// bytes. Any read problem counts as different.
+func sameAsZipEntry(ctx context.Context, root *receivefs.Root, name string, entry *zip.File) bool {
+	info, err := root.Stat(name)
+	if err != nil || !info.Mode().IsRegular() || uint64(info.Size()) != entry.UncompressedSize64 {
+		return false
+	}
+	existing, err := root.Open(name)
+	if err != nil {
+		return false
+	}
+	defer existing.Close()
+	incoming, err := entry.Open()
+	if err != nil {
+		return false
+	}
+	defer incoming.Close()
+	a, b := make([]byte, 32<<10), make([]byte, 32<<10)
+	for remaining := info.Size(); remaining > 0; {
+		if ctx.Err() != nil {
+			return false
+		}
+		n := int(min(remaining, int64(len(a))))
+		if _, err = io.ReadFull(existing, a[:n]); err != nil {
+			return false
+		}
+		if _, err = io.ReadFull(incoming, b[:n]); err != nil || !bytes.Equal(a[:n], b[:n]) {
+			return false
+		}
+		remaining -= int64(n)
+	}
+	return true
 }
 
 func unzipDirectoryFromReaderWithLimit(
@@ -1074,6 +1121,7 @@ func unzipDirectoryFromReaderWithLimit(
 	source io.ReaderAt,
 	sourceSize int64,
 	maxExtractedBytes int64,
+	overwrite bool,
 ) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -1142,7 +1190,9 @@ func unzipDirectoryFromReaderWithLimit(
 			continue
 		}
 
-		if _, statErr := root.Stat(filePath); statErr == nil {
+		if _, statErr := root.Stat(filePath); statErr == nil && sameAsZipEntry(ctx, root, filePath, f) {
+			continue // already there, as when a file-by-file send skips it
+		} else if statErr == nil && !overwrite {
 			prompt := fmt.Sprintf("\nOverwrite '%s'? (y/N) ", filePath)
 			choice, inputErr := GetInputContext(ctx, prompt)
 			if inputErr != nil {
@@ -1153,7 +1203,7 @@ func unzipDirectoryFromReaderWithLimit(
 				fmt.Fprintf(os.Stderr, "Skipping '%s'\n", filePath)
 				continue
 			}
-		} else if !errors.Is(statErr, os.ErrNotExist) {
+		} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 			return fmt.Errorf("inspect zip destination %q: %w", filePath, statErr)
 		}
 		selected[i] = true
@@ -1182,6 +1232,8 @@ func unzipDirectoryFromReaderWithLimit(
 		if copyErr == nil {
 			copyErr = dstFile.Sync()
 		}
+		modTime, hasModTime := modTimes[filePath]
+		timeSet := hasModTime && copyErr == nil && receivefs.SetFileModTime(dstFile, modTime) == nil
 		destinationCloseErr := dstFile.Close()
 		if copyErr != nil {
 			return fmt.Errorf("failed to extract zip entry %q: %w", f.Name, copyErr)
@@ -1192,7 +1244,7 @@ func unzipDirectoryFromReaderWithLimit(
 		if destinationCloseErr != nil {
 			return fmt.Errorf("failed to close extracted file for zip entry %q: %w", f.Name, destinationCloseErr)
 		}
-		if modTime, ok := modTimes[filePath]; ok {
+		if hasModTime && !timeSet {
 			if err = root.Chtimes(stagedPath, modTime, modTime); err != nil {
 				return fmt.Errorf("set staged modification time for zip entry %q: %w", f.Name, err)
 			}

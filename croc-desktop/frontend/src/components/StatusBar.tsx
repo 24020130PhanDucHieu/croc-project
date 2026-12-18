@@ -1,6 +1,7 @@
 import { deriveRates, formatRate } from "../compression";
 import { TransferModel } from "../useTransfer";
 import { BenchmarkModel } from "../useBenchmark";
+import { ScenarioModel } from "../useScenario";
 import { useT } from "../i18n";
 
 /** Sticky top bar: where you are, what is running. */
@@ -8,11 +9,13 @@ export default function StatusBar({
   title,
   transfer,
   bench,
+  scenario,
   onOpen,
 }: {
   title: string;
   transfer: TransferModel;
   bench: BenchmarkModel;
+  scenario: ScenarioModel;
   onOpen: (tab: "send" | "receive" | "benchmark") => void;
 }) {
   const t = useT();
@@ -40,7 +43,7 @@ export default function StatusBar({
           {transfer.phase === "transferring" && rate > 0 ? ` · ${formatRate(rate)}` : ""}
         </button>
       )}
-      {bench.phase === "running" && (
+      {(bench.phase === "running" || scenario.phase === "running") && (
         <button type="button" className="pill pill-live" onClick={() => onOpen("benchmark")}>
           <span className="beacon beacon-live" />
           {t("app.benchmark")}

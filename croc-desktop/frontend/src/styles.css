@@ -2212,3 +2212,31 @@ input[type="checkbox"] {
     min-width: 7.5rem;
   }
 }
+
+/* ---------- scenario benchmark ---------- */
+.scn-variants {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-sm);
+}
+
+.scn-link-note strong {
+  color: var(--color-ink);
+}
+
+.run-fill-idle {
+  opacity: 0.55;
+}
+
+.data-table tr.row-best td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}

@@ -213,6 +213,21 @@ export default function SettingsView() {
             </button>
           </div>
         </label>
+        <label className="field">
+          <span className="field-label">{t("settings.engine")}</span>
+          <select
+            className="input"
+            value={s.compressEngine || "desktop"}
+            onChange={(e) => update("compressEngine", e.target.value)}
+          >
+            {["desktop", "adapt-v1", "adapt-v2", "adapt-v2-bundle"].map((id) => (
+              <option key={id} value={id}>
+                {t(`scn.variant.${id}`)}
+              </option>
+            ))}
+          </select>
+          <span className="hint">{t("settings.engineHint")}</span>
+        </label>
         <div className="grid-2">
           <TextField
             label={t("settings.exclude")}

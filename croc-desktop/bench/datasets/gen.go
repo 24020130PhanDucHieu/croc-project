@@ -26,13 +26,20 @@ const (
 	// Alt alternates 1 MiB blocks of text and random data, starting with text: a
 	// file whose compressibility keeps changing.
 	Alt Kind = "alt"
+	// ManyFiles is a folder of small text files (4-44 KiB each) in a few
+	// subfolders: transfer time is dominated by per-file overhead, not bytes.
+	ManyFiles Kind = "manyfiles"
 )
 
 // AllKinds lists every kind in a stable order.
 var AllKinds = []Kind{Text, Log, Random, ZipStored, MixedHalfHalf}
 
 // Generate writes a file of exactly size bytes into dir and returns its path.
+// For ManyFiles it writes a folder of about size bytes and returns the folder.
 func Generate(dir string, kind Kind, size int64) (string, error) {
+	if kind == ManyFiles {
+		return generateManyFiles(dir, size)
+	}
 	path := filepath.Join(dir, fmt.Sprintf("%s-%d.bin", kind, size))
 	f, err := os.Create(path)
 	if err != nil {

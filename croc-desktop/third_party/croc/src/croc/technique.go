@@ -1,6 +1,9 @@
 package croc
 
-import "github.com/schollz/croc/v11/src/compress"
+import (
+	"github.com/schollz/croc/v11/src/adapt"
+	"github.com/schollz/croc/v11/src/compress"
+)
 
 // Technique chooses which of the adaptive-compression techniques a sender
 // applies. Switching them all off is plain croc compression; the receiver
@@ -26,6 +29,15 @@ type Technique struct {
 // DefaultTechnique is what croc-desktop used before techniques were selectable.
 func DefaultTechnique() Technique {
 	return Technique{Adaptive: true, EntropySkip: true, Backoff: true, ZstdBest: true}
+}
+
+// adaptConfig returns the Croc-Adapt engine configuration for this transfer:
+// the explicit Options.Adapt, otherwise the CROC_ADAPT* environment variables.
+func (o Options) adaptConfig() adapt.Config {
+	if o.Adapt != nil {
+		return *o.Adapt
+	}
+	return adapt.LoadConfigFromEnv()
 }
 
 // technique returns the effective selection.

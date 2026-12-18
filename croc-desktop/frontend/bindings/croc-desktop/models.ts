@@ -364,6 +364,14 @@ export class Settings {
      */
     "technique"?: croc$0.Technique | null;
 
+    /**
+     * CompressEngine picks the compression engine for real transfers: "" or
+     * "desktop" (the app's own adaptive compression), "adapt-v1", "adapt-v2" or
+     * "adapt-v2-bundle" (Croc-Adapt, the last also bundling folders of many small
+     * files). Croc-Adapt is used only when both peers choose it.
+     */
+    "compressEngine"?: string;
+
     /** Creates a new Settings instance. */
     constructor($$source: Partial<Settings> = {}) {
         if (!("relayAddress" in $$source)) {
@@ -1394,6 +1402,160 @@ export class runRecord {
 /**
  * seriesPoint is the transfer speed at one moment (one per monitor poll).
  */
+export class rateStep {
+    "atSec": number;
+    "rateMbps": number;
+
+    /** Creates a new rateStep instance. */
+    constructor($$source: Partial<rateStep> = {}) {
+        if (!("atSec" in $$source)) {
+            this["atSec"] = 0;
+        }
+        if (!("rateMbps" in $$source)) {
+            this["rateMbps"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new rateStep instance from a string or object.
+     */
+    static createFrom($$source: any = {}): rateStep {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new rateStep($$parsedSource as Partial<rateStep>);
+    }
+}
+
+export class scenarioCatalog {
+    "links": scenarioLink[];
+    "variants": scenarioVariant[];
+    "kinds": string[];
+
+    /** Creates a new scenarioCatalog instance. */
+    constructor($$source: Partial<scenarioCatalog> = {}) {
+        if (!("links" in $$source)) {
+            this["links"] = [];
+        }
+        if (!("variants" in $$source)) {
+            this["variants"] = [];
+        }
+        if (!("kinds" in $$source)) {
+            this["kinds"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new scenarioCatalog instance from a string or object.
+     */
+    static createFrom($$source: any = {}): scenarioCatalog {
+        const $$createField0_0 = $$createType41;
+        const $$createField1_0 = $$createType43;
+        const $$createField2_0 = $$createType13;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("links" in $$parsedSource) {
+            $$parsedSource["links"] = $$createField0_0($$parsedSource["links"]);
+        }
+        if ("variants" in $$parsedSource) {
+            $$parsedSource["variants"] = $$createField1_0($$parsedSource["variants"]);
+        }
+        if ("kinds" in $$parsedSource) {
+            $$parsedSource["kinds"] = $$createField2_0($$parsedSource["kinds"]);
+        }
+        return new scenarioCatalog($$parsedSource as Partial<scenarioCatalog>);
+    }
+}
+
+/**
+ * scenarioLink is one emulated network path. RateMbps 0 means unlimited. RTTMs
+ * is the round-trip time added by the emulator. Steps, when present, replace
+ * the rate over time (the first step is the starting rate).
+ */
+export class scenarioLink {
+    "id": string;
+    "name": string;
+    "desc": string;
+    "rateMbps": number;
+    "rttMs": number;
+    "steps"?: rateStep[];
+
+    /** Creates a new scenarioLink instance. */
+    constructor($$source: Partial<scenarioLink> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("desc" in $$source)) {
+            this["desc"] = "";
+        }
+        if (!("rateMbps" in $$source)) {
+            this["rateMbps"] = 0;
+        }
+        if (!("rttMs" in $$source)) {
+            this["rttMs"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new scenarioLink instance from a string or object.
+     */
+    static createFrom($$source: any = {}): scenarioLink {
+        const $$createField5_0 = $$createType40;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("steps" in $$parsedSource) {
+            $$parsedSource["steps"] = $$createField5_0($$parsedSource["steps"]);
+        }
+        return new scenarioLink($$parsedSource as Partial<scenarioLink>);
+    }
+}
+
+/**
+ * scenarioVariant is one way of sending: croc's own compression, the desktop's
+ * adaptive engine, or the Croc-Adapt engine (optionally bundling folders).
+ */
+export class scenarioVariant {
+    "id": string;
+    "name": string;
+    "desc": string;
+
+    /**
+     * Bundle sends a folder of many small files as one archive.
+     */
+    "bundle": boolean;
+
+    /** Creates a new scenarioVariant instance. */
+    constructor($$source: Partial<scenarioVariant> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("desc" in $$source)) {
+            this["desc"] = "";
+        }
+        if (!("bundle" in $$source)) {
+            this["bundle"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new scenarioVariant instance from a string or object.
+     */
+    static createFrom($$source: any = {}): scenarioVariant {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new scenarioVariant($$parsedSource as Partial<scenarioVariant>);
+    }
+}
+
 export class seriesPoint {
     /**
      * ms since the transfer's data started
@@ -1627,3 +1789,9 @@ const $$createType36 = $Create.Array($$createType35);
 const $$createType37 = $Create.Map($Create.Any, $Create.Any);
 const $$createType38 = processStep.createFrom;
 const $$createType39 = $Create.Array($$createType38);
+const $$createType44 = rateStep.createFrom;
+const $$createType42 = scenarioLink.createFrom;
+const $$createType45 = scenarioVariant.createFrom;
+const $$createType40 = $Create.Array($$createType44);
+const $$createType41 = $Create.Array($$createType42);
+const $$createType43 = $Create.Array($$createType45);

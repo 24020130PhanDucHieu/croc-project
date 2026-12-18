@@ -11,6 +11,7 @@ import RelayView from "./views/RelayView";
 import SettingsView from "./views/SettingsView";
 import BenchmarkView from "./views/BenchmarkView";
 import { useBenchmark } from "./useBenchmark";
+import { useScenario } from "./useScenario";
 import DashboardView from "./views/DashboardView";
 import StatusBar from "./components/StatusBar";
 import MonitorView from "./views/MonitorView";
@@ -151,6 +152,8 @@ export default function App() {
   const [crocVersion, setCrocVersion] = useState("");
   const transfer = useTransfer();
   const bench = useBenchmark();
+  const scenario = useScenario();
+  const benchBusy = bench.phase === "running" || scenario.phase === "running";
   const monitor = useMonitor();
   const lastLanes = monitor.connSeries[monitor.connSeries.length - 1];
   const laneRates = monitor.active && lastLanes ? lastLanes.bps.slice(0, 4) : null;
@@ -220,12 +223,12 @@ export default function App() {
                   transfer.phase === "connecting" ||
                   transfer.phase === "waiting" ||
                   transfer.phase === "transferring" ||
-                  bench.phase === "running"
+                  benchBusy
                     ? "beacon-live"
                     : "beacon-ok"
                 }`}
               />
-              {transfer.phase === "transferring" || bench.phase === "running"
+              {transfer.phase === "transferring" || benchBusy
                 ? t("status.busy")
                 : t("status.ready")}
             </span>
@@ -241,6 +244,7 @@ export default function App() {
             title={t(tabs.find((x) => x.id === tab)?.labelKey ?? "app.home")}
             transfer={transfer}
             bench={bench}
+            scenario={scenario}
             onOpen={setTab}
           />
           {/* views stay mounted (hidden) so their local state survives tab switches */}
@@ -279,7 +283,7 @@ export default function App() {
             <HistoryView />
           </div>
           <div className={tab === "benchmark" ? "" : "hidden"}>
-            <BenchmarkView bench={bench} />
+            <BenchmarkView bench={bench} scenario={scenario} />
           </div>
           <div className={tab === "logs" ? "" : "hidden"}>
             <LogsView />

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -102,5 +103,50 @@ func TestAltSmallerThanOneBlock(t *testing.T) {
 	}
 	if st, _ := os.Stat(p); st.Size() != 100 {
 		t.Fatalf("size %d, want 100", st.Size())
+	}
+}
+
+func TestManyFilesLayout(t *testing.T) {
+	dir := t.TempDir()
+	root, err := Generate(dir, ManyFiles, 2<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files int
+	var total int64
+	err = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		files++
+		total += info.Size()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2<<20 {
+		t.Fatalf("total %d bytes, want %d", total, 2<<20)
+	}
+	if files < 32 {
+		t.Fatalf("only %d files: not many small files", files)
+	}
+	again, err := Generate(t.TempDir(), ManyFiles, 2<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files2 int
+	filepath.WalkDir(again, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files2++
+		}
+		return nil
+	})
+	if files2 != files {
+		t.Fatalf("not deterministic: %d then %d files", files, files2)
 	}
 }

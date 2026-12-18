@@ -9,6 +9,7 @@ import (
 	"net"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"golang.org/x/time/rate"
 )
@@ -24,6 +25,28 @@ type Link struct {
 	// limiter (see NewBufferedLink); nil means no queue.
 	upBuf, downBuf *budget
 	wire           atomic.Int64
+	// delay is the one-way latency added to every chunk (RTT = 2 x delay).
+	delay atomic.Int64
+}
+
+// SetRate changes the limit of a link made with a positive rate, while it is in
+// use (a link that started unlimited stays unlimited). bytesPerSec <= 0 is ignored.
+func (l *Link) SetRate(bytesPerSec int64) {
+	if bytesPerSec <= 0 || l.up == nil {
+		return
+	}
+	l.up.SetLimit(rate.Limit(bytesPerSec))
+	l.down.SetLimit(rate.Limit(bytesPerSec))
+}
+
+// SetDelay adds a one-way latency to each direction. Set it before the first
+// connection opens: a pipe reads it once, when it starts. Links made by
+// NewBufferedLink ignore it.
+func (l *Link) SetDelay(oneWay time.Duration) {
+	if oneWay < 0 {
+		oneWay = 0
+	}
+	l.delay.Store(int64(oneWay))
 }
 
 // NewLink returns a link limited to bytesPerSec per direction (<= 0: unlimited).
@@ -184,6 +207,10 @@ func (p *Proxy) pipe(dst io.Writer, src io.Reader, lim *rate.Limiter, bud *budge
 		p.pipeQueued(dst, src, lim, bud)
 		return
 	}
+	if d := time.Duration(p.link.delay.Load()); d > 0 {
+		p.pipeDelayed(dst, src, lim, d)
+		return
+	}
 	buf := make([]byte, burst)
 	for {
 		n, err := src.Read(buf)
@@ -202,6 +229,60 @@ func (p *Proxy) pipe(dst io.Writer, src io.Reader, lim *rate.Limiter, bud *budge
 			return
 		}
 	}
+}
+
+// pipeDelayed forwards src to dst with a fixed latency: every chunk leaves no
+// earlier than delay after it arrived, then passes the rate limit. Chunks are
+// not delayed one after another, so throughput is unchanged.
+func (p *Proxy) pipeDelayed(dst io.Writer, src io.Reader, lim *rate.Limiter, delay time.Duration) {
+	type chunk struct {
+		b  []byte
+		at time.Time
+	}
+	ch := make(chan chunk, 4096)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for c := range ch {
+			if wait := time.Until(c.at); wait > 0 {
+				t := time.NewTimer(wait)
+				select {
+				case <-t.C:
+				case <-p.ctx.Done():
+					t.Stop()
+					return
+				}
+			}
+			if lim != nil {
+				if err := lim.WaitN(p.ctx, len(c.b)); err != nil {
+					return
+				}
+			}
+			if _, err := dst.Write(c.b); err != nil {
+				return
+			}
+			p.link.wire.Add(int64(len(c.b)))
+		}
+	}()
+	buf := make([]byte, burst)
+loop:
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			select {
+			case ch <- chunk{append([]byte(nil), buf[:n]...), time.Now().Add(delay)}:
+			case <-done:
+				break loop
+			case <-p.ctx.Done():
+				break loop
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	close(ch)
+	<-done
 }
 
 // pipeQueued forwards src to dst through a queue whose bytes count against bud:

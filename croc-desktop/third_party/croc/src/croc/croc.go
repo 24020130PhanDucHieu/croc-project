@@ -35,6 +35,7 @@ import (
 	"github.com/skip2/go-qrcode"
 	"golang.org/x/time/rate"
 
+	"github.com/schollz/croc/v11/src/adapt"
 	"github.com/schollz/croc/v11/src/codephrase"
 	"github.com/schollz/croc/v11/src/comm"
 	"github.com/schollz/croc/v11/src/compress"
@@ -125,6 +126,11 @@ type Options struct {
 	// (so existing callers and the CLI are unchanged).
 	Technique    Technique
 	TechniqueSet bool
+	// Adapt selects the Croc-Adapt engine for this transfer. Nil falls back to
+	// the CROC_ADAPT* environment variables (off when unset).
+	Adapt *adapt.Config
+	// BundleFolders sends a folder of many small files as one archive. It only
+	// takes effect together with Adapt mode v2 (see GetFilesInfoBundled).
 	// Monitor records per-connection counters, recent chunks, protocol
 	// stages and controller decisions for MonitorSnapshot (GUI use).
 	Monitor bool
@@ -132,24 +138,24 @@ type Options struct {
 	// (capped at 50 MB). Call CloseTrace after the transfer.
 	TraceFile string
 	// onClient is called with the new client (tests).
-	onClient func(*Client)
-	IP                         string
-	Overwrite                  bool
-	Rename                     bool
-	Curve                      string
-	HashAlgorithm              string
-	ThrottleUpload             string
-	ZipFolder                  bool
-	TestFlag                   bool
-	GitIgnore                  bool
-	MulticastAddress           string
-	ShowQrCode                 bool
-	Exclude                    []string
-	ExcludeFile                []string
-	Quiet                      bool
-	DisableClipboard           bool
-	ExtendedClipboard          bool
-	Transport                  TransportMode `json:",omitempty"`
+	onClient          func(*Client)
+	IP                string
+	Overwrite         bool
+	Rename            bool
+	Curve             string
+	HashAlgorithm     string
+	ThrottleUpload    string
+	ZipFolder         bool
+	TestFlag          bool
+	GitIgnore         bool
+	MulticastAddress  string
+	ShowQrCode        bool
+	Exclude           []string
+	ExcludeFile       []string
+	Quiet             bool
+	DisableClipboard  bool
+	ExtendedClipboard bool
+	Transport         TransportMode `json:",omitempty"`
 }
 
 // TransportMode controls how a sender selects the file-data connection after
@@ -264,6 +270,16 @@ type Client struct {
 	reconnectVersion        int
 	peerReconnectVersion    int
 	peerPerFileCompression  bool
+	peerAdaptMode           atomic.Int32
+	peerNumCPU              int
+	peerConns               int
+	adaptCfg                adapt.Config
+	adaptCtrlMu             sync.RWMutex
+	adaptCtrl               *adapt.Controller
+	adaptPrev               *adapt.Controller             // last controller; its learned state is reused
+	adaptMix                [adapt.NumCodecs]atomic.Int64 // sender: raw bytes per Croc-Adapt codec
+	pakeReplySentAt         time.Time                     // sender: when its PAKE reply left
+	handshakeRTT            time.Duration
 	// adaptiveCompression: data chunks carry a codec byte (see compress.EncodeChunk).
 	// Both peers agree through RecipientReady.Features.
 	adaptiveCompression bool
@@ -272,7 +288,7 @@ type Client struct {
 	peerAdaptiveBest           bool // receiver side: the sender also advertised v2
 	adaptiveBest               bool // sender side: the receiver echoed v2, codec 4 allowed
 	compressionController      *compress.Controller
-	mon                        *monitor // nil unless Options.Monitor
+	mon                        *monitor     // nil unless Options.Monitor
 	recvStats                  receiveStats // receiver side: decoded adaptive frames
 	peerInlineMetadata         bool
 	peerProgressiveHash        bool
@@ -382,6 +398,8 @@ type RemoteFileRequest struct {
 	ExternalIP                string `json:",omitempty"`
 	ReconnectVersion          int
 	Features                  []string `json:",omitempty"`
+	ReceiverNumCPU            int      `json:",omitempty"`
+	ReceiverConns             int      `json:",omitempty"`
 }
 
 // SenderInfo lists the files to be transferred
@@ -401,17 +419,17 @@ type SenderInfo struct {
 }
 
 const (
-	perFileCompressionFeature   = "per-file-compression-v1"
-	adaptiveCompressionFeature  = "adaptive-chunk-compression-v1"
+	perFileCompressionFeature  = "per-file-compression-v1"
+	adaptiveCompressionFeature = "adaptive-chunk-compression-v1"
 	// v2 adds codec 4 (zstd-best). The sender uses it only if the receiver echoed v2.
 	adaptiveCompressionV2Feature = "adaptive-chunk-compression-v2"
-	inlinePeerMetadataFeature   = "inline-peer-metadata-v1"
-	progressiveFileHashFeature  = "progressive-file-hash-v1"
-	stagedTransportFeature      = "staged-transport-v1"
-	implicitTailcatReadyFeature = "implicit-tailcat-ready-v1"
-	selectedTransportUnset      = 0
-	selectedTransportRelay      = 2
-	localProbeResponseTimeout   = 500 * time.Millisecond
+	inlinePeerMetadataFeature    = "inline-peer-metadata-v1"
+	progressiveFileHashFeature   = "progressive-file-hash-v1"
+	stagedTransportFeature       = "staged-transport-v1"
+	implicitTailcatReadyFeature  = "implicit-tailcat-ready-v1"
+	selectedTransportUnset       = 0
+	selectedTransportRelay       = 2
+	localProbeResponseTimeout    = 500 * time.Millisecond
 	// Keep in sync with web/src/protocol/types.ts maxTextTransferBytes.
 	maxTextTransferBytes = 1 << 20
 )
@@ -434,6 +452,11 @@ func supportsFeature(features []string, wanted string) bool {
 // compression: none when compression is off or adaptive is disabled.
 func adaptiveFeaturesFor(o Options) []string {
 	if o.NoCompress || o.DisableAdaptiveCompression || !o.technique().Adaptive {
+		return nil
+	}
+	// The two engines are exclusive: a transfer that runs Croc-Adapt does not
+	// also offer the desktop's own per-chunk codec frames.
+	if o.adaptConfig().Mode != adapt.ModeOff {
 		return nil
 	}
 	if o.noBestCodec || !o.technique().ZstdBest {
@@ -496,6 +519,21 @@ func (c *Client) CompressionStats() compress.Stats {
 	return c.compressionController.Stats()
 }
 
+// AdaptCodecMix reports the raw bytes the Croc-Adapt engine sent with each codec,
+// by codec name; nil when that engine was not used.
+func (c *Client) AdaptCodecMix() map[string]int64 {
+	var mix map[string]int64
+	for id := range c.adaptMix {
+		if n := c.adaptMix[id].Load(); n > 0 {
+			if mix == nil {
+				mix = map[string]int64{}
+			}
+			mix[adapt.CodecID(id).String()] = n
+		}
+	}
+	return mix
+}
+
 // New establishes a new connection for transferring files between two instances.
 func New(ops Options) (*Client, error) {
 	return newClient(ops, defaultTailcatDataTransport())
@@ -513,6 +551,7 @@ func newClient(ops Options, transport tailcatDataTransport) (c *Client, err erro
 		}()
 	}
 	c.startup.start()
+	c.adaptCfg = ops.adaptConfig()
 	c.exactHashPending = -1
 	c.exactHashResults = make(map[int]bool)
 	if transport == nil {
@@ -1312,6 +1351,34 @@ func GetFilesInfoWithExactExclusionsContext(ctx context.Context, fnames []string
 		if errAbs != nil {
 			err = errAbs
 			return
+		}
+		// --git and --exclude filter entry by entry, which bundling does not do.
+		if stat.IsDir() && !zipfolder && !ignoreGit && len(exclusions) == 0 && len(exactExclusions) == 0 && bundleEnabled(ctx) {
+			if dest, ok := buildBundle(ctx, fpath); ok {
+				bundle, errBundle := os.Lstat(dest)
+				if errBundle != nil {
+					err = errBundle
+					return
+				}
+				bundleDir, errAbsDir := filepath.Abs(".")
+				if errAbsDir != nil {
+					err = errAbsDir
+					return
+				}
+				filesInfo = append(filesInfo, FileInfo{
+					Name:         bundle.Name(),
+					FolderRemote: "./",
+					FolderSource: bundleDir,
+					Size:         bundle.Size(),
+					ModTime:      bundle.ModTime(),
+					Mode:         bundle.Mode(),
+					TempFile:     true,
+				})
+				continue
+			}
+			if err = ctx.Err(); err != nil {
+				return
+			}
 		}
 		if stat.IsDir() && zipfolder {
 			if fpath[len(fpath)-1:] != "/" {
@@ -2518,7 +2585,7 @@ func (c *Client) transfer() (err error) {
 		for _, file := range c.FilesToTransfer {
 			if file.TempFile {
 				fmt.Println("Removing " + file.Name)
-				os.Remove(file.Name)
+				os.Remove(filepath.Join(file.FolderSource, file.Name))
 			}
 		}
 	}
@@ -2592,7 +2659,7 @@ func (c *Client) extractReceivedArchives() error {
 		}
 		archiveInfo, statErr := archive.Stat()
 		if statErr == nil {
-			statErr = utils.UnzipDirectoryFromFileAtRootWithLimitContext(ctx, root, archive, archiveInfo.Size())
+			statErr = utils.UnzipReceivedArchiveContext(ctx, root, archive, archiveInfo.Size(), c.Options.Overwrite)
 		}
 		closeErr := archive.Close()
 		if errors.Is(statErr, context.Canceled) || errors.Is(statErr, context.DeadlineExceeded) {
@@ -2653,6 +2720,15 @@ func (c *Client) processSenderInfo(senderInfo SenderInfo) (done bool, err error)
 	c.clearReceiveStatus()
 	c.Options.NoCompress = senderInfo.NoCompress
 	c.peerPerFileCompression = supportsFeature(senderInfo.Features, perFileCompressionFeature)
+	negotiatedAdapt := adapt.ModeOff
+	if !c.Options.NoCompress {
+		if c.adaptCfg.Mode == adapt.ModeV2 && supportsFeature(senderInfo.Features, adapt.FeatureV2) {
+			negotiatedAdapt = adapt.ModeV2
+		} else if c.adaptCfg.Mode == adapt.ModeV1 && supportsFeature(senderInfo.Features, adapt.FeatureV1) {
+			negotiatedAdapt = adapt.ModeV1
+		}
+	}
+	c.peerAdaptMode.Store(int32(negotiatedAdapt))
 	c.peerAdaptiveSender = supportsFeature(senderInfo.Features, adaptiveCompressionFeature) && len(adaptiveFeaturesFor(c.Options)) > 0
 	c.peerAdaptiveBest = c.peerAdaptiveSender && supportsFeature(senderInfo.Features, adaptiveCompressionV2Feature) &&
 		supportsFeature(adaptiveFeaturesFor(c.Options), adaptiveCompressionV2Feature)
@@ -2926,6 +3002,7 @@ func (c *Client) processMessagePake(m message.Message, attempt *transferAttemptS
 		}
 		c.pakeConfirmationPending = true
 		log.Debug("sender sending pake+salt")
+		c.pakeReplySentAt = time.Now()
 		err = message.Send(c.connection(0), nil, message.Message{
 			Type:     message.TypePAKE,
 			Version:  pakekey.ProtocolVersion,
@@ -2993,6 +3070,11 @@ func (c *Client) processMessagePakeConfirm(m message.Message, attempt *transferA
 	}
 
 	if c.Options.IsSender {
+		// The recipient answers our PAKE reply without any user interaction,
+		// so this gap is one real round trip to the peer (plus key derivation).
+		if !c.pakeReplySentAt.IsZero() {
+			c.handshakeRTT = time.Since(c.pakeReplySentAt)
+		}
 		if !pakekey.Confirm(c.pakeKeys.ConfirmationA, m.Bytes) {
 			return pakeHandshakeError{err: fmt.Errorf("recipient PAKE confirmation failed")}
 		}
@@ -3246,6 +3328,17 @@ func (c *Client) processMessage(payload []byte, attempt *transferAttemptState) (
 			}
 			c.compressionController = compress.NewController(cfg)
 		}
+		negotiatedAdapt := adapt.ModeOff
+		if !c.Options.NoCompress {
+			if c.adaptCfg.Mode == adapt.ModeV2 && supportsFeature(remoteFile.Features, adapt.FeatureV2) {
+				negotiatedAdapt = adapt.ModeV2
+			} else if c.adaptCfg.Mode == adapt.ModeV1 && supportsFeature(remoteFile.Features, adapt.FeatureV1) {
+				negotiatedAdapt = adapt.ModeV1
+			}
+		}
+		c.peerAdaptMode.Store(int32(negotiatedAdapt))
+		c.peerNumCPU = remoteFile.ReceiverNumCPU
+		c.peerConns = remoteFile.ReceiverConns
 		if c.peerInlineMetadata {
 			c.ExternalIPConnected = preferredPeerIP(c.ExternalIPConnected, remoteFile.ExternalIP)
 		}
@@ -3345,6 +3438,15 @@ func (c *Client) updateIfSenderChannelSecured() (err error) {
 			}
 			c.nextReconnectRoom = nextReconnectRoom
 		}
+		senderFeatures := append([]string{perFileCompressionFeature}, adaptiveFeaturesFor(c.Options)...)
+		if !c.Options.NoCompress {
+			switch c.adaptCfg.Mode {
+			case adapt.ModeV2:
+				senderFeatures = append(senderFeatures, adapt.FeatureV2)
+			case adapt.ModeV1:
+				senderFeatures = append(senderFeatures, adapt.FeatureV1)
+			}
+		}
 		err = c.sendSenderInfo(SenderInfo{
 			FilesToTransfer:        c.FilesToTransfer,
 			EmptyFoldersToTransfer: c.EmptyFoldersToTransfer,
@@ -3357,7 +3459,7 @@ func (c *Client) updateIfSenderChannelSecured() (err error) {
 			HashAlgorithm:          c.Options.HashAlgorithm,
 			ReconnectVersion:       c.reconnectVersion,
 			NextReconnectRoom:      nextReconnectRoom,
-			Features:               append([]string{perFileCompressionFeature}, adaptiveFeaturesFor(c.Options)...),
+			Features:               senderFeatures,
 		})
 		if err != nil {
 			log.Error(err)
@@ -3476,12 +3578,22 @@ func (c *Client) recipientGetFileReady(finished bool) (err error) {
 	// Frames are used only when the sender advertised the feature and we accept
 	// it; the sender mirrors this decision from the features sent below.
 	c.adaptiveCompression = c.peerAdaptiveSender
-	requestFeatures := []string{perFileCompressionFeature}
+	reqFeatures := []string{perFileCompressionFeature}
 	if c.adaptiveCompression {
-		requestFeatures = append(requestFeatures, adaptiveCompressionFeature)
+		reqFeatures = append(reqFeatures, adaptiveCompressionFeature)
 		if c.peerAdaptiveBest {
-			requestFeatures = append(requestFeatures, adaptiveCompressionV2Feature)
+			reqFeatures = append(reqFeatures, adaptiveCompressionV2Feature)
 		}
+	}
+	recvAdaptMode := adapt.Mode(c.peerAdaptMode.Load())
+	if recvAdaptMode == adapt.ModeV2 && c.adaptCfg.Mode == adapt.ModeV2 {
+		reqFeatures = append(reqFeatures, adapt.FeatureV2)
+	} else if recvAdaptMode == adapt.ModeV1 && c.adaptCfg.Mode == adapt.ModeV1 {
+		reqFeatures = append(reqFeatures, adapt.FeatureV1)
+	}
+	recvDataConns := len(c.connectionsSnapshot()) - 1
+	if recvDataConns < 1 {
+		recvDataConns = 1
 	}
 	bRequest, _ := json.Marshal(RemoteFileRequest{
 		CurrentFileChunkRanges:    c.CurrentFileChunkRanges,
@@ -3489,7 +3601,9 @@ func (c *Client) recipientGetFileReady(finished bool) (err error) {
 		MachineID:                 machID,
 		ExternalIP:                externalIP,
 		ReconnectVersion:          c.reconnectVersion,
-		Features:                  requestFeatures,
+		Features:                  reqFeatures,
+		ReceiverNumCPU:            runtime.NumCPU(),
+		ReceiverConns:             recvDataConns,
 	})
 	c.CurrentFileChunkCount = utils.ChunkRangesCount(
 		c.CurrentFileChunkRanges,
@@ -3869,6 +3983,10 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 	log.Tracef("%d receiving data", i)
 	var receiveBuffer []byte
 	var decompressedBuffer []byte
+	var adaptScratch *adapt.WorkerScratch
+	if adapt.Mode(c.peerAdaptMode.Load()) != adapt.ModeOff {
+		adaptScratch = adapt.NewWorkerScratch()
+	}
 	for {
 		data, err := dataConn.ReceiveInto(receiveBuffer)
 		if err != nil {
@@ -3902,37 +4020,57 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 			return
 		}
 		c.markStartup("first-decrypted-data-byte")
-		compressed := c.adaptiveCompression || c.currentFileUsesCompression()
-		chunkCodec := ""
-		if c.mon != nil {
-			if c.adaptiveCompression && len(data) > 0 {
-				chunkCodec = compress.Codec(data[0]).String()
-			} else {
-				chunkCodec = c.legacyCodecName()
+
+		var position uint64
+		var chunkPayload []byte
+		if adapt.Mode(c.peerAdaptMode.Load()) != adapt.ModeOff {
+			if len(data) < 9 {
+				attempt.report(fmt.Errorf("invalid adaptive data chunk size: %d", len(data)))
+				return
 			}
-		}
-		decodeStart := compress.Tick()
-		data, err = c.decodeDataChunk(decompressedBuffer, data)
-		if c.mon != nil && err == nil && len(data) >= 8 {
-			c.mon.chunk(ChunkRecord{Conn: i, Pos: int64(binary.LittleEndian.Uint64(data[:8])), Codec: chunkCodec,
-				Raw: len(data) - 8, Wire: encLen, Entropy: -1, DecodeUs: compress.Elapsed(decodeStart).Microseconds()})
-		}
-		if err != nil {
-			attempt.report(fmt.Errorf("decompress data chunk: %w", err))
-			return
-		}
-		if compressed {
-			decompressedBuffer = data
-		}
-		if len(data) < 9 || len(data) > maxDecompressedChunkSize {
-			attempt.report(fmt.Errorf("invalid data chunk size: %d", len(data)))
-			return
+			if adaptScratch == nil {
+				adaptScratch = adapt.NewWorkerScratch()
+			}
+			position = binary.LittleEndian.Uint64(data[:8])
+			chunkPayload, err = adapt.DecodeChunkInto(adaptScratch, data[8:], int64(position), models.TCP_BUFFER_SIZE/2)
+			if err != nil {
+				attempt.report(fmt.Errorf("adaptive decode chunk: %w", err))
+				return
+			}
+		} else {
+			compressed := c.adaptiveCompression || c.currentFileUsesCompression()
+			chunkCodec := ""
+			if c.mon != nil {
+				if c.adaptiveCompression && len(data) > 0 {
+					chunkCodec = compress.Codec(data[0]).String()
+				} else {
+					chunkCodec = c.legacyCodecName()
+				}
+			}
+			decodeStart := compress.Tick()
+			data, err = c.decodeDataChunk(decompressedBuffer, data)
+			if c.mon != nil && err == nil && len(data) >= 8 {
+				c.mon.chunk(ChunkRecord{Conn: i, Pos: int64(binary.LittleEndian.Uint64(data[:8])), Codec: chunkCodec,
+					Raw: len(data) - 8, Wire: encLen, Entropy: -1, DecodeUs: compress.Elapsed(decodeStart).Microseconds()})
+			}
+			if err != nil {
+				attempt.report(fmt.Errorf("decompress data chunk: %w", err))
+				return
+			}
+			if compressed {
+				decompressedBuffer = data
+			}
+			if len(data) < 9 || len(data) > maxDecompressedChunkSize {
+				attempt.report(fmt.Errorf("invalid data chunk size: %d", len(data)))
+				return
+			}
+			position = binary.LittleEndian.Uint64(data[:8])
+			chunkPayload = data[8:]
 		}
 
 		// get position
-		position := binary.LittleEndian.Uint64(data[:8])
 		fileSize := c.FilesToTransfer[c.FilesToTransferCurrentNum].Size
-		if err = chunkFits(fileSize, position, len(data)-8); err != nil {
+		if err = chunkFits(fileSize, position, len(chunkPayload)); err != nil {
 			attempt.report(fmt.Errorf("invalid data chunk bounds: %w", err))
 			return
 		}
@@ -3967,7 +4105,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 
 		// os.File supports concurrent WriteAt calls. Keep disk I/O outside the
 		// state lock so all relay connections can write in parallel.
-		_, err = receiveFile.WriteAt(data[8:], positionInt64)
+		_, err = receiveFile.WriteAt(chunkPayload, positionInt64)
 		if err != nil {
 			attempt.report(err)
 			return
@@ -3978,7 +4116,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 			c.receiveMutex.Unlock()
 			return
 		}
-		c.TotalSent += int64(len(data[8:]))
+		c.TotalSent += int64(len(chunkPayload))
 		c.TotalChunksTransferred++
 		finished := c.TotalChunksTransferred == c.CurrentFileChunkCount ||
 			c.TotalSent == c.FilesToTransfer[c.FilesToTransferCurrentNum].Size
@@ -3987,7 +4125,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 		}
 		c.receiveMutex.Unlock()
 
-		c.addProgress(int64(len(data[8:])))
+		c.addProgress(int64(len(chunkPayload)))
 		if finished {
 			log.Debug("finished receiving!")
 			done := c.FilesToTransfer[c.FilesToTransferCurrentNum]
@@ -4071,6 +4209,11 @@ func (c *Client) sendData(i int, dataConn *comm.Comm, fread *os.File, queue *req
 	payload := make([]byte, 8+chunkSize)
 	var encryptedBuffer []byte
 	var compressedBuffer []byte
+	var adaptScratch *adapt.WorkerScratch
+	ctrl := c.activeAdaptController()
+	if ctrl != nil {
+		adaptScratch = adapt.NewWorkerScratch()
+	}
 	for {
 		if err := c.ctxErr(); err != nil {
 			log.Tracef("stopping send %d: %v", i, err)
@@ -4106,12 +4249,30 @@ func (c *Client) sendData(i int, dataConn *comm.Comm, fread *os.File, queue *req
 			plain := payload[:8+n]
 			var dataToSend []byte
 			var err error
-			adaptive := c.adaptiveCompression && c.compressionController != nil
+			adaptive := ctrl == nil && c.adaptiveCompression && c.compressionController != nil
 			var codec compress.Codec
 			var compressDur time.Duration
 			var wireLen int
 			entropy := -1.0 // unknown unless the adaptive path measured it
-			if adaptive {
+			if ctrl != nil {
+				framed, dec, perr := ctrl.ProcessChunkInto(adaptScratch, payload[8:8+n], readingPos)
+				if perr != nil {
+					attempt.report(perr)
+					return
+				}
+				if int(dec.Codec) < len(c.adaptMix) {
+					c.adaptMix[dec.Codec].Add(int64(n))
+				}
+				need := 8 + len(framed)
+				if cap(compressedBuffer) < need {
+					compressedBuffer = make([]byte, need)
+				} else {
+					compressedBuffer = compressedBuffer[:need]
+				}
+				binary.LittleEndian.PutUint64(compressedBuffer[:8], uint64(readingPos))
+				copy(compressedBuffer[8:], framed)
+				dataToSend, err = crypt.EncryptAEADTo(encryptedBuffer, compressedBuffer, c.dataAEAD)
+			} else if adaptive {
 				codec, entropy = c.chooseCodecEntropy(plain)
 				compressStart := compress.Tick()
 				compressedBuffer = compress.EncodeChunk(codec, compressedBuffer, plain)
@@ -4132,6 +4293,7 @@ func (c *Client) sendData(i int, dataConn *comm.Comm, fread *os.File, queue *req
 			}
 			encryptedBuffer = dataToSend
 			sendStart := compress.Tick()
+			tWrite := time.Now()
 			if err = dataConn.Send(dataToSend); err != nil {
 				if c.ctxErr() == nil {
 					attempt.reportDisconnect(transferDisconnectError{err: err})
@@ -4139,6 +4301,9 @@ func (c *Client) sendData(i int, dataConn *comm.Comm, fread *os.File, queue *req
 				return
 			}
 			sendDur := compress.Elapsed(sendStart)
+			if ctrl != nil {
+				ctrl.RecordWrite(i, len(dataToSend)+8, time.Since(tWrite))
+			}
 			if adaptive {
 				c.compressionController.Observe(compress.Observation{
 					// plain = 8-byte position + file bytes; count file bytes only

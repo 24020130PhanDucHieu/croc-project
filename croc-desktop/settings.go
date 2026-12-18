@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/schollz/croc/v11/src/adapt"
 	"github.com/schollz/croc/v11/src/comm"
 	"github.com/schollz/croc/v11/src/croc"
 	"github.com/schollz/croc/v11/src/models"
@@ -52,7 +53,27 @@ type Settings struct {
 	TraceChunks bool `json:"traceChunks,omitempty"`
 	// Technique is the last set of compression techniques chosen in the Send tab.
 	Technique *croc.Technique `json:"technique,omitempty"`
+	// CompressEngine picks the compression engine for real transfers: "" or
+	// "desktop" (the app's own adaptive compression), "adapt-v1", "adapt-v2" or
+	// "adapt-v2-bundle" (Croc-Adapt, the last also bundling folders of many small
+	// files). Croc-Adapt is used only when both peers choose it.
+	CompressEngine string `json:"compressEngine,omitempty"`
 }
+
+// engineAdapt returns the Croc-Adapt configuration for a CompressEngine value,
+// or nil when the app's own engine is selected (or the value is unknown).
+func engineAdapt(engine string) *adapt.Config {
+	switch engine {
+	case "adapt-v1":
+		return adaptConfigFor(adapt.ModeV1)
+	case "adapt-v2", "adapt-v2-bundle":
+		return adaptConfigFor(adapt.ModeV2)
+	}
+	return nil
+}
+
+// engineBundles reports whether the engine also bundles folders of small files.
+func engineBundles(engine string) bool { return engine == "adapt-v2-bundle" }
 
 var settingsMu sync.Mutex
 
@@ -222,6 +243,9 @@ func buildCrocOptions(s Settings, isSender bool) croc.Options {
 	}
 	if validThrottle(s.ThrottleUpload) {
 		opts.ThrottleUpload = s.ThrottleUpload
+	}
+	if cfg := engineAdapt(s.CompressEngine); cfg != nil && !s.NoCompress {
+		opts.Adapt = cfg
 	}
 	if opts.RelayPassword == "" {
 		opts.RelayPassword = models.DEFAULT_PASSPHRASE
