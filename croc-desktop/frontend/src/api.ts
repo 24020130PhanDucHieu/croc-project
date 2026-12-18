@@ -38,6 +38,8 @@ type WailsApp = {
   RunQuickBenchmark(kind: string, rateMbps: number, sizeMB: number): Promise<void>;
   CancelBenchmark(): Promise<void>;
   GetRecordedBenchmarks(): Promise<RecordedBenchmarks>;
+  GetScenarios(): Promise<ScenarioCatalog>;
+  RunScenario(linkID: string, kind: string, sizeMB: number, variantIDs: string[]): Promise<void>;
   StartSendWith(paths: string[], tech: Technique): Promise<string>;
   GetTechniquePresets(): Promise<TechniquePreset[]>;
   AnalyzeForTechnique(paths: string[]): Promise<TechniqueAdvice>;
@@ -161,6 +163,21 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
   previewStub.PickFiles = () => Promise.resolve(["D:/demo/server.log", "D:/demo/video.mp4"]);
   previewStub.GetLanAddresses = () => Promise.resolve(["192.168.1.20"]);
   previewStub.RunCompare = () => Promise.resolve();
+  previewStub.RunScenario = () => Promise.resolve();
+  previewStub.GetScenarios = () =>
+    Promise.resolve({
+      links: [
+        { id: "lan", name: "LAN", desc: "", rateMbps: 0, rttMs: 0 },
+        { id: "10m", name: "10 Mbps", desc: "", rateMbps: 10, rttMs: 0 },
+        { id: "wan-vn", name: "20 Mbps, RTT 40 ms", desc: "", rateMbps: 20, rttMs: 40 },
+      ],
+      variants: [
+        { id: "legacy", name: "croc", desc: "", bundle: false },
+        { id: "adapt-v2", name: "Croc-Adapt v2", desc: "", bundle: false },
+        { id: "adapt-v2-bundle", name: "Croc-Adapt v2 + bundle", desc: "", bundle: true },
+      ],
+      kinds: ["text", "random", "manyfiles"],
+    });
   {
     const T = (adaptive: boolean) => ({
       adaptive,
@@ -534,6 +551,47 @@ export interface BenchResult {
   codecMix?: Record<string, number>;
   kind: string;
   rateMbps: number;
+}
+
+export interface RateStep {
+  atSec: number;
+  rateMbps: number;
+}
+
+/** One emulated network path of the scenario benchmark (rateMbps 0 = unlimited). */
+export interface ScenarioLink {
+  id: string;
+  name: string;
+  desc: string;
+  rateMbps: number;
+  rttMs: number;
+  steps?: RateStep[];
+}
+
+/** One way of sending a scenario can be run with. */
+export interface ScenarioVariant {
+  id: string;
+  name: string;
+  desc: string;
+  bundle: boolean;
+}
+
+export interface ScenarioCatalog {
+  links: ScenarioLink[];
+  variants: ScenarioVariant[];
+  kinds: string[];
+}
+
+export interface ScenarioResult extends BenchResult {
+  link: string;
+  files: number;
+  rttMs: number;
+}
+
+export interface ScenarioStart {
+  variant: string;
+  index: number;
+  total: number;
 }
 
 export interface LogEntry {

@@ -5,6 +5,8 @@ import { BenchmarkModel } from "../useBenchmark";
 import { useT } from "../i18n";
 import SpeedupChart from "../components/SpeedupChart";
 import CodecBar from "../components/CodecBar";
+import ScenarioPanel from "./ScenarioPanel";
+import { ScenarioModel } from "../useScenario";
 
 const KINDS = ["text", "log", "alt", "mixed", "random", "zip"];
 const RATES = [1, 10, 50, 100];
@@ -277,7 +279,13 @@ function RunSection({ bench }: { bench: BenchmarkModel }) {
   );
 }
 
-export default function BenchmarkView({ bench }: { bench: BenchmarkModel }) {
+export default function BenchmarkView({
+  bench,
+  scenario,
+}: {
+  bench: BenchmarkModel;
+  scenario: ScenarioModel;
+}) {
   const t = useT();
   const [data, setData] = useState<RecordedBenchmarks | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -291,6 +299,7 @@ export default function BenchmarkView({ bench }: { bench: BenchmarkModel }) {
       <h2 className="view-title">{t("bench.title")}</h2>
       <p className="view-lead">{t("bench.lead")}</p>
       <RunSection bench={bench} />
+      <ScenarioPanel scenario={scenario} />
       {data ? (
         <RecordedSection data={data} />
       ) : (

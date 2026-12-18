@@ -265,6 +265,16 @@ export function GetRecordedBenchmarks(): $CancellablePromise<$models.recordedBen
     });
 }
 
+/**
+ * GetScenarios lists the link scenarios, the sending variants and the datasets
+ * the scenario view offers.
+ */
+export function GetScenarios(): $CancellablePromise<$models.scenarioCatalog> {
+    return $Call.ByID(753090474).then(($result: any) => {
+        return $$createType25($result);
+    });
+}
+
 export function GetRelayState(): $CancellablePromise<$models.relayState> {
     return $Call.ByID(1631671617).then(($result: any) => {
         return $$createType17($result);
@@ -391,6 +401,15 @@ export function RunQuickBenchmark(kind: string, rateMbps: number, sizeMB: number
 }
 
 /**
+ * RunScenario sends the dataset through an emulated link once per chosen
+ * variant and reports each via scenario:* events. It holds the transfer slot,
+ * so it cannot overlap a real transfer; CancelBenchmark stops it.
+ */
+export function RunScenario(linkID: string, kind: string, sizeMB: number, variantIDs: string[]): $CancellablePromise<void> {
+    return $Call.ByID(729669392, linkID, kind, sizeMB, variantIDs);
+}
+
+/**
  * RunSpeedTest measures the configured relay. It holds the transfer slot, so it
  * refuses while a transfer or benchmark runs. A single figure covers both
  * directions: sender and receiver run on this machine, so the data crosses the
@@ -476,3 +495,4 @@ const $$createType21 = $models.techniquePreset.createFrom;
 const $$createType22 = $Create.Array($$createType21);
 const $$createType23 = $Create.Array($$createType18);
 const $$createType24 = $models.SpeedTestResult.createFrom;
+const $$createType25 = $models.scenarioCatalog.createFrom;

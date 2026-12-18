@@ -2,9 +2,12 @@ package croc
 
 import (
 	"errors"
+	"io"
 	"os"
+	"runtime"
 	"sync"
 
+	"github.com/schollz/croc/v11/src/adapt"
 	"github.com/schollz/croc/v11/src/comm"
 	log "github.com/schollz/croc/v11/src/logger"
 	"github.com/schollz/croc/v11/src/models"
@@ -70,7 +73,60 @@ func (q *requestedChunkQueue) signalDone() {
 	})
 }
 
+func (c *Client) activeAdaptController() *adapt.Controller {
+	c.adaptCtrlMu.RLock()
+	ctrl := c.adaptCtrl
+	c.adaptCtrlMu.RUnlock()
+	return ctrl
+}
+
 func (c *Client) startSenderChunkQueue(attempt *transferAttemptState, file *os.File) {
+	connections := c.connectionsSnapshot()
+	if len(connections) > 0 {
+		connections = connections[1:]
+	}
+
+	var ctrl *adapt.Controller
+	if adapt.Mode(c.peerAdaptMode.Load()) != adapt.ModeOff {
+		dataConns := 0
+		for _, conn := range connections {
+			if conn != nil {
+				dataConns++
+			}
+		}
+		if dataConns < 1 {
+			dataConns = 1
+		}
+		wEnc := min(dataConns, runtime.NumCPU())
+		wDec := wEnc
+		if c.peerNumCPU > 0 && c.peerConns > 0 {
+			wDec = min(c.peerConns, c.peerNumCPU)
+		}
+		isLocal := c.relayControlPeerToPeer
+		ctrl = adapt.NewController(c.adaptCfg, wEnc, wDec, isLocal, c.handshakeRTT)
+		c.adaptCtrlMu.RLock()
+		prev := c.adaptPrev
+		c.adaptCtrlMu.RUnlock()
+		ctrl.InheritFrom(prev)
+		if c.adaptCfg.EnableXform && c.adaptCfg.Mode == adapt.ModeV2 {
+			var prefix [16384]byte
+			n, err := file.ReadAt(prefix[:], 0)
+			if n > 0 && (err == nil || errors.Is(err, io.EOF)) {
+				ctrl.SeedFilePrefix(prefix[:n])
+			}
+		}
+	}
+
+	c.adaptCtrlMu.Lock()
+	if c.adaptCtrl != nil {
+		c.adaptCtrl.Close()
+	}
+	c.adaptCtrl = ctrl
+	if ctrl != nil {
+		c.adaptPrev = ctrl
+	}
+	c.adaptCtrlMu.Unlock()
+
 	queue := newRequestedChunkQueue(
 		c.CurrentFileChunkRanges,
 		c.FilesToTransfer[c.FilesToTransferCurrentNum].Size,
@@ -80,6 +136,12 @@ func (c *Client) startSenderChunkQueue(attempt *transferAttemptState, file *os.F
 			if err := file.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
 				log.Errorf("error closing file: %v", err)
 			}
+			c.adaptCtrlMu.Lock()
+			if c.adaptCtrl == ctrl && ctrl != nil {
+				ctrl.Close()
+				c.adaptCtrl = nil
+			}
+			c.adaptCtrlMu.Unlock()
 		},
 	)
 	c.senderDataMu.Lock()
@@ -90,10 +152,6 @@ func (c *Client) startSenderChunkQueue(attempt *transferAttemptState, file *os.F
 	c.senderWorkerSequence = 0
 	c.senderDataMu.Unlock()
 
-	connections := c.connectionsSnapshot()
-	if len(connections) > 0 {
-		connections = connections[1:]
-	}
 	for i, connection := range connections {
 		if connection != nil {
 			log.Debugf("starting sending over comm %d", i)
