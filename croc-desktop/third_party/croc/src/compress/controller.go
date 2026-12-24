@@ -28,6 +28,11 @@ type Config struct {
 	// otherwise look like an unbounded link) and the wall-clock estimate after
 	// it has been raised because the link looked idle (see linkwindow.go).
 	MaxLinkRate float64
+	// BootstrapLinkCap caps the send-time link estimate before the wall-clock
+	// window reaches linkMinSpan. Without it, OS/relay socket buffers absorb
+	// the first several MB in microseconds and make the controller think the
+	// link is >1 GB/s, dumping compressible files uncompressed.
+	BootstrapLinkCap float64
 	// EntropySkip: ChooseFor sends a chunk stored, without probing, when its
 	// order-0 entropy (bits per byte) is at or above this value.
 	EntropySkip float64
@@ -54,8 +59,9 @@ func DefaultConfig() Config {
 		ProbeEvery:   8,
 		RefreshEvery: 64,
 		RatioJump:    0.3,
-		Alpha:        0.2,
-		MaxLinkRate:  2e9,
+		Alpha:            0.2,
+		MaxLinkRate:      2e9,
+		BootstrapLinkCap: 20e6, // 160 Mbps conservative cap until window matures
 
 		EntropySkip:     7.9,
 		ProbeBackoffMax: 8,
@@ -164,6 +170,9 @@ func NewController(cfg Config) *Controller {
 	}
 	if cfg.MaxLinkRate <= 0 {
 		cfg.MaxLinkRate = d.MaxLinkRate
+	}
+	if cfg.BootstrapLinkCap <= 0 {
+		cfg.BootstrapLinkCap = d.BootstrapLinkCap
 	}
 	if cfg.EntropySkip <= 0 {
 		cfg.EntropySkip = d.EntropySkip

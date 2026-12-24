@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"github.com/schollz/croc/v11/src/compress"
-	"github.com/schollz/croc/v11/src/models"
 	"github.com/schollz/croc/v11/src/utils"
 	"github.com/schollz/progressbar/v3"
 )
@@ -148,8 +147,8 @@ func (c *Client) askReceiveOverwrite(fileInfo FileInfo, resumable bool) (bool, e
 	percent := float64(100)
 	destination := path.Join(fileInfo.FolderRemote, fileInfo.Name)
 	if resumable {
-		ranges := utils.MissingChunks(destination, fileInfo.Size, models.TCP_BUFFER_SIZE/2)
-		missing := utils.ChunkRangesBytes(ranges, fileInfo.Size, models.TCP_BUFFER_SIZE/2)
+		ranges := utils.MissingChunks(destination, fileInfo.Size, c.chunkSize())
+		missing := utils.ChunkRangesBytes(ranges, fileInfo.Size, int64(c.chunkSize()))
 		percent = 100 - float64(missing)/float64(fileInfo.Size)*100
 	}
 	accepted := c.hooks.OnOverwriteRequest(destination, percent)

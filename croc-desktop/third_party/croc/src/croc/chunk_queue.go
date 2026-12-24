@@ -10,7 +10,6 @@ import (
 	"github.com/schollz/croc/v11/src/adapt"
 	"github.com/schollz/croc/v11/src/comm"
 	log "github.com/schollz/croc/v11/src/logger"
-	"github.com/schollz/croc/v11/src/models"
 	"github.com/schollz/croc/v11/src/utils"
 )
 
@@ -130,7 +129,7 @@ func (c *Client) startSenderChunkQueue(attempt *transferAttemptState, file *os.F
 	queue := newRequestedChunkQueue(
 		c.CurrentFileChunkRanges,
 		c.FilesToTransfer[c.FilesToTransferCurrentNum].Size,
-		models.TCP_BUFFER_SIZE/2,
+		int64(c.chunkSize()),
 		func() {
 			log.Debug("closing file")
 			if err := file.Close(); err != nil && !errors.Is(err, os.ErrClosed) {

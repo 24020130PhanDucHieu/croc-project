@@ -129,6 +129,9 @@ type Options struct {
 	// Adapt selects the Croc-Adapt engine for this transfer. Nil falls back to
 	// the CROC_ADAPT* environment variables (off when unset).
 	Adapt *adapt.Config
+	// ChunkSize overrides the default 32 KiB data chunk size (0 = default).
+	// Both sender and receiver must use the same value.
+	ChunkSize int
 	// BundleFolders sends a folder of many small files as one archive. It only
 	// takes effect together with Adapt mode v2 (see GetFilesInfoBundled).
 	// Monitor records per-connection counters, recent chunks, protocol
@@ -469,14 +472,14 @@ func adaptiveFeaturesFor(o Options) []string {
 // position followed by file bytes).
 func (c *Client) decodeDataChunk(dst, data []byte) ([]byte, error) {
 	if c.adaptiveCompression {
-		out, err := compress.DecodeChunk(dst, data, maxDecompressedChunkSize)
+		out, err := compress.DecodeChunk(dst, data, int64(c.maxDecompressedChunkSize()))
 		if err == nil && len(data) > 0 && len(out) >= 8 {
 			c.recvStats.add(compress.Codec(data[0]), int64(len(out)-8), int64(len(data)))
 		}
 		return out, err
 	}
 	if c.currentFileUsesCompression() {
-		return compress.DecompressTo(dst, data, maxDecompressedChunkSize)
+		return compress.DecompressTo(dst, data, int64(c.maxDecompressedChunkSize()))
 	}
 	return data, nil
 }
@@ -3347,7 +3350,7 @@ func (c *Client) processMessage(payload []byte, attempt *transferAttemptState) (
 		c.CurrentFileChunkCount = utils.ChunkRangesCount(
 			c.CurrentFileChunkRanges,
 			c.FilesToTransfer[c.FilesToTransferCurrentNum].Size,
-			models.TCP_BUFFER_SIZE/2,
+			int64(c.chunkSize()),
 		)
 		log.Debugf("current file has %d requested chunks", c.CurrentFileChunkCount)
 		c.updateLifecycle(func(state *transferLifecycle) { state.RecipientRequested = true })
@@ -3515,7 +3518,7 @@ func (c *Client) recipientInitializeFile() (err error) {
 			c.CurrentFileChunkRanges = utils.MissingChunks(
 				pathToFile,
 				c.FilesToTransfer[c.FilesToTransferCurrentNum].Size,
-				models.TCP_BUFFER_SIZE/2,
+				c.chunkSize(),
 			)
 		}
 	} else {
@@ -3608,7 +3611,7 @@ func (c *Client) recipientGetFileReady(finished bool) (err error) {
 	c.CurrentFileChunkCount = utils.ChunkRangesCount(
 		c.CurrentFileChunkRanges,
 		c.FilesToTransfer[c.FilesToTransferCurrentNum].Size,
-		models.TCP_BUFFER_SIZE/2,
+		int64(c.chunkSize()),
 	)
 
 	if !finished {
@@ -3961,7 +3964,7 @@ func (c *Client) setBar() {
 	byteToDo := utils.ChunkRangesBytes(
 		c.CurrentFileChunkRanges,
 		c.FilesToTransfer[c.FilesToTransferCurrentNum].Size,
-		models.TCP_BUFFER_SIZE/2,
+		int64(c.chunkSize()),
 	)
 	if byteToDo > 0 {
 		bytesDone := c.FilesToTransfer[c.FilesToTransferCurrentNum].Size - byteToDo
@@ -4032,7 +4035,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 				adaptScratch = adapt.NewWorkerScratch()
 			}
 			position = binary.LittleEndian.Uint64(data[:8])
-			chunkPayload, err = adapt.DecodeChunkInto(adaptScratch, data[8:], int64(position), models.TCP_BUFFER_SIZE/2)
+			chunkPayload, err = adapt.DecodeChunkInto(adaptScratch, data[8:], int64(position), c.chunkSize())
 			if err != nil {
 				attempt.report(fmt.Errorf("adaptive decode chunk: %w", err))
 				return
@@ -4060,7 +4063,7 @@ func (c *Client) receiveData(i int, dataConn *comm.Comm, attempt *transferAttemp
 			if compressed {
 				decompressedBuffer = data
 			}
-			if len(data) < 9 || len(data) > maxDecompressedChunkSize {
+			if len(data) < 9 || len(data) > c.maxDecompressedChunkSize() {
 				attempt.report(fmt.Errorf("invalid data chunk size: %d", len(data)))
 				return
 			}
@@ -4205,7 +4208,7 @@ func (c *Client) sendData(i int, dataConn *comm.Comm, fread *os.File, queue *req
 		log.Debugf("finished with %d", i)
 	}()
 
-	chunkSize := int64(models.TCP_BUFFER_SIZE / 2)
+	chunkSize := int64(c.chunkSize())
 	payload := make([]byte, 8+chunkSize)
 	var encryptedBuffer []byte
 	var compressedBuffer []byte

@@ -133,7 +133,7 @@ func (c *Controller) updateLink(o Observation) bool {
 		if !hasOld {
 			return c.hasLink
 		}
-		c.link = c.linkBytes / c.linkTime
+		c.link = min(c.linkBytes/c.linkTime, c.cfg.BootstrapLinkCap)
 		return true
 	}
 	est := rate
@@ -155,7 +155,7 @@ func (c *Controller) updateLink(o Observation) bool {
 	// Fade from the send-time estimate to the window, geometrically so a
 	// 10x gap between them is crossed in even steps.
 	f := float64(span-linkMinSpan) / float64(linkWindow-linkMinSpan)
-	old := c.linkBytes / c.linkTime
+	old := min(c.linkBytes/c.linkTime, c.cfg.BootstrapLinkCap)
 	c.link = math.Exp((1-f)*math.Log(old) + f*math.Log(est))
 	return true
 }

@@ -41,9 +41,30 @@ func TestChooseSlowLinkCompressible(t *testing.T) {
 }
 
 func TestChooseFastLinkStored(t *testing.T) {
-	c := primed(2e9, 0.3, 0.5, 0.6)
+	cfg := DefaultConfig()
+	cfg.BootstrapLinkCap = cfg.MaxLinkRate // testing cost model directly with 3 samples
+	c := NewController(cfg)
+	c.Observe(obs(CodecZstd, 0.3, 300e6, 2e9))
+	c.Observe(obs(CodecS2, 0.5, 1500e6, 2e9))
+	c.Observe(obs(CodecHuffman, 0.6, 800e6, 2e9))
 	if got := c.Choose(); got != CodecStored {
 		t.Fatalf("2 GB/s link: got codec %d, want stored (CPU slower than the network)", got)
+	}
+}
+
+func TestLinkBootstrapCappedUnderBufferAbsorption(t *testing.T) {
+	cfg := DefaultConfig()
+	c := NewController(cfg)
+	base := time.Unix(1_000_000_000, 0)
+	// Simulate 128 chunks (4 MiB) swallowed by OS/relay TCP buffers in <50 ms.
+	for i := 0; i < 128; i++ {
+		o := obs(CodecS2, 0.4, 300e6, 2e9)
+		o.SendDur = 15 * time.Microsecond
+		o.At = base.Add(time.Duration(i) * 300 * time.Microsecond)
+		c.Observe(o)
+	}
+	if got := c.LinkRate(); got > cfg.BootstrapLinkCap*1.001 {
+		t.Fatalf("bootstrap LinkRate %.2f MB/s exceeds cap %.2f MB/s", got/1e6, cfg.BootstrapLinkCap/1e6)
 	}
 }
 

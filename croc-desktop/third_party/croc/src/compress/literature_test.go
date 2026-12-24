@@ -105,6 +105,7 @@ func TestPipelineCostDisagreesWithSerial(t *testing.T) {
 	seed := func(pipeline bool) *Controller {
 		cfg := DefaultConfig()
 		cfg.Pipeline = pipeline
+		cfg.BootstrapLinkCap = cfg.MaxLinkRate // testing cost model directly at 200 MB/s with 3 samples
 		c := NewController(cfg)
 		for _, k := range []Codec{CodecS2, CodecZstd, CodecHuffman} {
 			c.Observe(obs(k, 0.5, 250e6, 200e6)) // serial 0.0065 vs stored 0.005; pipeline 0.004

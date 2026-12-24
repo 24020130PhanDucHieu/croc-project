@@ -735,7 +735,17 @@ func copyWithProtocolObservation(dst, src net.Conn, onFrame func([]byte)) error 
 	return err
 }
 
+func tuneTCPConn(c net.Conn) {
+	if tc, ok := c.(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+		_ = tc.SetReadBuffer(1 << 20)
+		_ = tc.SetWriteBuffer(1 << 20)
+	}
+}
+
 func pipeWithProtocol(conn1 net.Conn, conn2 net.Conn, callback func(RoomProtocol)) {
+	tuneTCPConn(conn1)
+	tuneTCPConn(conn2)
 	copyDone := make(chan error, 2)
 	var reportOnce sync.Once
 	copyDirection := func(dst, src net.Conn) {

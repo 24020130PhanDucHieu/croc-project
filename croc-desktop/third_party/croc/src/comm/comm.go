@@ -185,6 +185,11 @@ func dialProxyContext(ctx context.Context, dialer proxy.Dialer, network, address
 
 // New returns a new comm
 func New(c net.Conn) *Comm {
+	if tc, ok := c.(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+		_ = tc.SetReadBuffer(1 << 20)
+		_ = tc.SetWriteBuffer(1 << 20)
+	}
 	if err := c.SetReadDeadline(time.Now().Add(3 * time.Hour)); err != nil {
 		log.Warnf("error setting read deadline: %v", err)
 	}
@@ -260,13 +265,8 @@ func (c *Comm) readWithDeadlineInto(dst []byte, readDeadline time.Time, maxMessa
 	if maxMessageSize < 0 || uint64(maxMessageSize) > uint64(^uint32(0)) {
 		return nil, 0, nil, fmt.Errorf("invalid maximum message size %d", maxMessageSize)
 	}
-	// Clear stale connection deadlines before applying the deadline for this
-	// read. The previous ordering cleared the read deadline immediately after
-	// setting it, leaving header reads unbounded.
-	if err = c.connection.SetDeadline(time.Time{}); err != nil {
-		err = fmt.Errorf("failed to clear deadline: %w", err)
-		return
-	}
+	// SetReadDeadline replaces any previous read deadline directly without
+	// clearing the write deadline on every frame.
 	if err = c.connection.SetReadDeadline(readDeadline); err != nil {
 		err = fmt.Errorf("error setting read deadline: %w", err)
 		return
@@ -301,13 +301,13 @@ func (c *Comm) readFrame(prefix, dst []byte, readDeadline time.Time, maxMessageS
 
 	// Shorten the reading deadline in case getting weird data, while still
 	// allowing large resume-control messages to cross slower relays.
-	bodyReadDeadline := time.Now().Add(messageBodyReadTimeout)
-	if !readDeadline.IsZero() && readDeadline.Before(bodyReadDeadline) {
-		bodyReadDeadline = readDeadline
-	}
-	if err = c.connection.SetReadDeadline(bodyReadDeadline); err != nil {
-		err = fmt.Errorf("error setting message body read deadline: %w", err)
-		return
+	// Skip the extra SetReadDeadline call when the caller's deadline is already tighter.
+	if readDeadline.IsZero() || time.Until(readDeadline) > messageBodyReadTimeout {
+		bodyReadDeadline := time.Now().Add(messageBodyReadTimeout)
+		if err = c.connection.SetReadDeadline(bodyReadDeadline); err != nil {
+			err = fmt.Errorf("error setting message body read deadline: %w", err)
+			return
+		}
 	}
 	if cap(dst) < numBytes {
 		buf = make([]byte, numBytes)
