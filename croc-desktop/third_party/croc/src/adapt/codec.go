@@ -88,7 +88,7 @@ func makeZstdEncoderPool(level zstd.EncoderLevel) *sync.Pool {
 				zstd.WithEncoderLevel(level),
 				zstd.WithEncoderCRC(false),
 				zstd.WithEncoderConcurrency(1),
-				zstd.WithWindowSize(512 << 10),
+				zstd.WithWindowSize(1 << 20),
 				zstd.WithLowerEncoderMem(true),
 			)
 			if err != nil {
@@ -110,7 +110,7 @@ var (
 			dec, err := zstd.NewReader(nil,
 				zstd.WithDecoderConcurrency(1),
 				zstd.WithDecoderMaxWindow(1<<20),
-				zstd.WithDecoderMaxMemory(2<<20),
+				zstd.WithDecoderMaxMemory(4<<20),
 			)
 			if err != nil {
 				panic(err)

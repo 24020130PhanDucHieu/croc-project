@@ -79,10 +79,12 @@ var variants = map[string]variantSpec{
 	"desktop":         {ID: "desktop", Tech: croc.DefaultTechnique(), Adapt: adaptConfigFor(adapt.ModeOff)},
 	"desktop-128k":    {ID: "desktop-128k", Tech: croc.DefaultTechnique(), Adapt: adaptConfigFor(adapt.ModeOff), ChunkSize: 128 * 1024},
 	"desktop-256k":    {ID: "desktop-256k", Tech: croc.DefaultTechnique(), Adapt: adaptConfigFor(adapt.ModeOff), ChunkSize: 256 * 1024},
+	"desktop-1m":      {ID: "desktop-1m", Tech: croc.DefaultTechnique(), Adapt: adaptConfigFor(adapt.ModeOff), ChunkSize: 1024 * 1024},
 	"adapt-v1":        {ID: "adapt-v1", Adapt: adaptConfigFor(adapt.ModeV1)},
 	"adapt-v2":        {ID: "adapt-v2", Adapt: adaptConfigFor(adapt.ModeV2)},
 	"adapt-v2-128k":   {ID: "adapt-v2-128k", Adapt: adaptConfigFor(adapt.ModeV2), ChunkSize: 128 * 1024},
 	"adapt-v2-256k":   {ID: "adapt-v2-256k", Adapt: adaptConfigFor(adapt.ModeV2), ChunkSize: 256 * 1024},
+	"adapt-v2-1m":     {ID: "adapt-v2-1m", Adapt: adaptConfigFor(adapt.ModeV2), ChunkSize: 1024 * 1024},
 	"adapt-v2-bundle": {ID: "adapt-v2-bundle", Adapt: adaptConfigFor(adapt.ModeV2), Bundle: true},
 }
 
@@ -140,18 +142,35 @@ func fullMatrixCases() []benchCase {
 	}
 }
 
+func slowCases() []benchCase {
+	vs := []string{"legacy", "desktop-256k", "adapt-v2", "adapt-v2-256k", "adapt-v2-1m"}
+	return []benchCase{
+		{"1m", "text", 2, vs},
+		{"1m", "log", 2, vs},
+		{"10m", "text", 8, vs},
+		{"10m", "log", 8, vs},
+		{"wan-vn", "text", 8, vs},
+		{"wan-slow", "text", 4, vs},
+		{"50m", "text", 32, vs},
+		{"50m", "log", 32, vs},
+	}
+}
+
 func main() {
 	outPath := flag.String("out", "bench/results/scenario_full.csv", "CSV output path")
 	only := flag.String("only", "", "optional filter substring on link/kind")
 	chunkKB := flag.Int("chunk", 0, "optional global chunk size override in KiB")
-	matrix := flag.String("matrix", "default", "benchmark matrix: default | full")
+	matrix := flag.String("matrix", "default", "benchmark matrix: default | full | slow")
 	numPorts := flag.Int("ports", 5, "total relay ports (1 control + N-1 data channels, max 9)")
 	flag.Parse()
 
 	var cases []benchCase
-	if *matrix == "full" {
+	switch *matrix {
+	case "full":
 		cases = fullMatrixCases()
-	} else {
+	case "slow":
+		cases = slowCases()
+	default:
 		cases = defaultCases()
 	}
 

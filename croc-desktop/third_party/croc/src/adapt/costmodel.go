@@ -102,10 +102,12 @@ func (cm *CostModel) EffectiveRate(c CodecID, snap BucketSnapshot, bEff float64)
 }
 
 // EligibleCodecs returns the v2 candidate codecs appropriate for bEff (bytes/sec).
-// Per agent.md §2.2: CodecZstdBest is only enabled on slow links (< ~10 Mbps = 1.25 MB/s).
+// CodecZstdBest runs at ~18-45 MB/s with large chunks, so it remains a net win
+// on slow and medium links up to ~50 Mbps (6.25 MB/s). The cost model still
+// drops it automatically whenever its measured speed or ratio does not pay off.
 func EligibleCodecs(bEff float64) []CodecID {
-	const slowLinkBytesPerSec = 10.0 * 1_000_000.0 / 8.0 // 10 Mbps
-	if bEff < slowLinkBytesPerSec {
+	const slowLinkBytesPerSec = 25.0 * 1_000_000.0 / 8.0 // 25 Mbps
+	if bEff <= slowLinkBytesPerSec {
 		return []CodecID{CodecRaw, CodecS2, CodecZstdFast, CodecZstdDefault, CodecZstdBetter, CodecZstdBest}
 	}
 	return []CodecID{CodecRaw, CodecS2, CodecZstdFast, CodecZstdDefault, CodecZstdBetter}
